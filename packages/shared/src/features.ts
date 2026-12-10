@@ -106,7 +106,15 @@ export const WHEEL_PRIZES = [10, 25, 15, 50, 10, 100, 20, 30] as const; // segme
 export interface WheelState { spunToday: boolean; lastPrize: number | null }
 export interface WheelResult { segment: number; points: number }
 
-export interface QuizQuestionView { id: string; question: string; options: string[] }
+export interface QuizQuestionView {
+  id: string;
+  question: string;
+  options: string[];
+  /** Coding Challenge: language badge (JavaScript, Node.js, CSS…). */
+  lang?: string;
+  /** Coding Challenge: the prompt under the code (defaults to "What's the output?"). */
+  ask?: string;
+}
 export interface QuizStart { sessionId: string; questions: QuizQuestionView[]; alreadyPlayed: false }
 export interface QuizPlayed { alreadyPlayed: true; score: number; points: number; total: number }
 export const QuizSubmitSchema = z.object({ answers: z.array(z.number().int().min(0).max(3)).max(10) });
