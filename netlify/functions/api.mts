@@ -12,9 +12,9 @@ async function init(): Promise<Handler> {
   // Sensible production defaults, so the site only needs ADMIN_EMAIL / ADMIN_PASSWORD set.
   process.env.NODE_ENV ??= 'production';
   process.env.TRUST_PROXY ??= '0'; // the visitor IP is set on the request below
-  const db = process.env.NETLIFY_DATABASE_URL ?? '';
+  const db = [process.env.NETLIFY_DB_URL, process.env.NETLIFY_DATABASE_URL_UNPOOLED, process.env.NETLIFY_DATABASE_URL, process.env.DATABASE_URL].find((u) => /^postgres(ql)?:\/\//.test(u ?? '')) ?? '';
   if (!process.env.JWT_ACCESS_SECRET) {
-    if (!db) throw new Error('Netlify DB is not connected (NETLIFY_DATABASE_URL is empty).');
+    if (!db) throw new Error('No Postgres database configured (set NETLIFY_DB_URL or DATABASE_URL).');
     // Derived from the database secret: stable across deploys, unknown to anyone without DB access.
     process.env.JWT_ACCESS_SECRET = createHash('sha256').update(`loons-santa-jwt:${db}`).digest('hex');
   }

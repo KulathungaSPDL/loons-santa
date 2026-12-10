@@ -15,10 +15,10 @@ function sqliteUrl(url: string) {
 }
 
 /**
- * Local development: SQLite file. Netlify: Postgres (Netlify DB sets NETLIFY_DATABASE_URL).
+ * Local development: SQLite file. Netlify: Postgres (Netlify DB sets NETLIFY_DB_URL).
  * The Prisma client is generated for the matching provider at build time.
  */
-const url = process.env.NETLIFY_DATABASE_URL || env.DATABASE_URL;
+const url = process.env.NETLIFY_DB_URL || process.env.NETLIFY_DATABASE_URL || env.DATABASE_URL;
 export const isPostgres = /^postgres(ql)?:\/\//.test(url);
 
 export const prisma = new PrismaClient({

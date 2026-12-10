@@ -38,11 +38,11 @@ All use the password **`LoonsSanta2026!`** (override with `SEED_PASSWORD`). The 
 
 ## Deploy on Netlify (website + API + database, free)
 
-Everything runs on Netlify ([netlify.toml](netlify.toml)): the website, the API as one Netlify Function ([netlify/functions/api.mts](netlify/functions/api.mts), the same Express app), and the data in **Netlify DB** (Postgres).
+Everything runs on Netlify ([netlify.toml](netlify.toml)): the website and the API as one Netlify Function ([netlify/functions/api.mts](netlify/functions/api.mts), the same Express app). Data lives in Postgres: **Netlify DB** (sets `NETLIFY_DB_URL`, credit-based Netlify plans) or any Postgres such as a free **Neon** database (set `DATABASE_URL`).
 
 1. Netlify → Add new site → Import from GitHub → this repo. Build settings come from 
 etlify.toml.
-2. Add a database: site → **Extensions / Netlify DB** → create (sets NETLIFY_DATABASE_URL). Claim it to a free Neon account when Netlify asks, or it expires.
+2. Add a database: Netlify **Data & Storage → Database** if your plan has it, otherwise create a free project at neon.tech and add its connection string as the site variable `DATABASE_URL`.
 3. Site → Environment variables: ADMIN_EMAIL, ADMIN_NAME, ADMIN_PASSWORD (10+ chars). Redeploy.
 4. Log in with that admin and add people under Admin → Employees.
 

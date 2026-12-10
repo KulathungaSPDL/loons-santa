@@ -27,9 +27,10 @@ if (process.argv.includes('--schema')) process.exit(0);
 const run = (cmd) => execSync(cmd, { cwd: root, stdio: 'inherit' });
 run('npx prisma generate --config prisma.netlify.config.ts');
 
-const url = process.env.NETLIFY_DATABASE_URL_UNPOOLED || process.env.NETLIFY_DATABASE_URL;
+// Netlify DB sets NETLIFY_DB_URL; any other Postgres (e.g. Neon) can be given as DATABASE_URL.
+const url = [process.env.NETLIFY_DB_URL, process.env.NETLIFY_DATABASE_URL_UNPOOLED, process.env.NETLIFY_DATABASE_URL, process.env.DATABASE_URL].find((u) => /^postgres(ql)?:\/\//.test(u ?? ''));
 if (!url) {
-  console.warn('\n⚠️  No Netlify DB connected yet (NETLIFY_DATABASE_URL is empty). The website will deploy,');
+  console.warn('\n⚠️  No Postgres database configured (NETLIFY_DB_URL / DATABASE_URL). The website will deploy,');
   console.warn('   but login needs the database: add Netlify DB to this site, then redeploy.\n');
 } else {
   run('npx prisma migrate deploy --config prisma.netlify.config.ts');
