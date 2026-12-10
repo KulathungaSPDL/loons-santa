@@ -1,0 +1,12 @@
+node_modules
+dist
+.env
+.env.*
+!.env.example
+*.log
+.DS_Store
+
+# Prisma: generated client and local SQLite database
+server/src/generated/
+server/prisma/*.db
+server/prisma/*.db-journal

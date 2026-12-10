@@ -1,0 +1,16 @@
+{
+  // Dev/typecheck config: resolves @loons-santa/shared to its TypeScript source.
+  // Production builds use tsconfig.build.json, which reads shared's built output.
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "NodeNext",
+    "moduleResolution": "NodeNext",
+    "customConditions": ["development"],
+    "strict": true,
+    "esModuleInterop": true,
+    "skipLibCheck": true,
+    "resolveJsonModule": true,
+    "noEmit": true
+  },
+  "include": ["src", "prisma", "prisma.config.ts"]
+}

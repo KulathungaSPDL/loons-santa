@@ -1,0 +1,255 @@
+// Loons Santa data model.
+// Runs on SQLite for local development. Kept MySQL-compatible: to switch, change
+// `provider` to "mysql", swap the driver adapter in src/db.ts, delete
+// prisma/migrations and run `npm run db:setup` against the MySQL DATABASE_URL.
+
+generator client {
+  provider            = "prisma-client"
+  output              = "../src/generated/prisma"
+  moduleFormat        = "esm"
+  importFileExtension = "js"
+}
+
+datasource db {
+  provider = "sqlite"
+}
+
+enum Role {
+  EMPLOYEE
+  MODERATOR
+  ADMIN
+  SUPER_ADMIN
+}
+
+model User {
+  id           String    @id @default(cuid())
+  email        String    @unique
+  passwordHash String
+  name         String
+  title        String    @default("")
+  team         String    @default("")
+  bio          String    @default("")
+  avatarColor  String    @default("#B93643")
+  role         Role      @default(EMPLOYEE)
+  isActive     Boolean   @default(true)
+  lastLoginAt  DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  refreshTokens RefreshToken[]
+  points        PointTransaction[]
+  auditLogs     AuditLog[]
+  ornaments     Ornament[]
+  wishes        Wish[]
+  wishReactions WishReaction[]
+  lettersSent   Letter[]         @relation("LetterSender")
+  lettersGot    Letter[]         @relation("LetterRecipient")
+  notifications Notification[]
+  gameSessions  GameSession[]
+  votesCast     AwardVote[]      @relation("Voter")
+  votesGot      AwardVote[]      @relation("Nominee")
+  redemptions   Redemption[]
+}
+
+// ——— Magic Tree ———
+
+/// An ornament an employee hangs on the shared tree. `slot` is its fixed place on the tree.
+model Ornament {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  shape     String
+  color     String
+  message   String   @default("")
+  slot      Int      @unique
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+}
+
+// ——— Wish Wall ———
+
+model Wish {
+  id        String         @id @default(cuid())
+  authorId  String
+  author    User           @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  kind      String
+  body      String
+  anonymous Boolean        @default(false)
+  hiddenAt  DateTime?
+  createdAt DateTime       @default(now())
+  reactions WishReaction[]
+
+  @@index([createdAt])
+  @@index([authorId])
+}
+
+model WishReaction {
+  id        String   @id @default(cuid())
+  wishId    String
+  wish      Wish     @relation(fields: [wishId], references: [id], onDelete: Cascade)
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type      String
+  createdAt DateTime @default(now())
+
+  @@unique([wishId, userId, type])
+}
+
+// ——— Secret Santa letters ———
+
+/// The sender is always stored, even for anonymous letters, so abuse can be moderated.
+model Letter {
+  id          String    @id @default(cuid())
+  senderId    String
+  sender      User      @relation("LetterSender", fields: [senderId], references: [id], onDelete: Cascade)
+  recipientId String
+  recipient   User      @relation("LetterRecipient", fields: [recipientId], references: [id], onDelete: Cascade)
+  body        String
+  envelope    String
+  anonymous   Boolean   @default(true)
+  readAt      DateTime?
+  reportedAt  DateTime?
+  createdAt   DateTime  @default(now())
+
+  @@index([recipientId, createdAt])
+  @@index([senderId, createdAt])
+}
+
+// ——— Notifications ———
+
+model Notification {
+  id        String    @id @default(cuid())
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title     String
+  body      String
+  link      String
+  readAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([userId, createdAt])
+}
+
+// ——— Arcade ———
+
+/// Server-issued game session. Points are only granted when the server accepts the result.
+/// `dayKey` (YYYY-MM-DD) enforces once-a-day games; null for games you can replay.
+model GameSession {
+  id          String    @id @default(cuid())
+  userId      String
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  game        String
+  dayKey      String?
+  seed        String
+  startedAt   DateTime  @default(now())
+  completedAt DateTime?
+  score       Int?
+  points      Int       @default(0)
+
+  @@unique([userId, game, dayKey])
+  @@index([userId, game, startedAt])
+}
+
+// ——— Awards ———
+
+model AwardCategory {
+  id          String      @id @default(cuid())
+  slug        String      @unique
+  title       String
+  description String
+  icon        String
+  sortOrder   Int         @default(0)
+  votes       AwardVote[]
+}
+
+/// One vote per employee per category (enforced by the unique constraint).
+model AwardVote {
+  id         String        @id @default(cuid())
+  categoryId String
+  category   AwardCategory @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  voterId    String
+  voter      User          @relation("Voter", fields: [voterId], references: [id], onDelete: Cascade)
+  nomineeId  String
+  nominee    User          @relation("Nominee", fields: [nomineeId], references: [id], onDelete: Cascade)
+  createdAt  DateTime      @default(now())
+
+  @@unique([categoryId, voterId])
+  @@index([categoryId, nomineeId])
+}
+
+// ——— Gift Shop ———
+
+model Reward {
+  id          String       @id @default(cuid())
+  slug        String       @unique
+  title       String
+  description String
+  icon        String
+  cost        Int
+  stock       Int?
+  active      Boolean      @default(true)
+  sortOrder   Int          @default(0)
+  redemptions Redemption[]
+}
+
+/// One claim per employee per reward (enforced by the unique constraint).
+model Redemption {
+  id        String   @id @default(cuid())
+  rewardId  String
+  reward    Reward   @relation(fields: [rewardId], references: [id])
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  status    String   @default("PENDING")
+  createdAt DateTime @default(now())
+
+  @@unique([rewardId, userId])
+}
+
+/// One row per issued refresh token. Only the SHA-256 hash is stored.
+/// Tokens rotate on every use; all tokens from one login share a familyId,
+/// so reuse of a rotated token can revoke the whole family.
+model RefreshToken {
+  id        String    @id @default(cuid())
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash String    @unique
+  familyId  String
+  expiresAt DateTime
+  revokedAt DateTime?
+  userAgent String?
+  createdAt DateTime  @default(now())
+
+  @@index([userId])
+  @@index([familyId])
+}
+
+/// Santa points are only ever written here, never as a counter on User.
+/// idempotencyKey makes every award safe to retry.
+model PointTransaction {
+  id             String   @id @default(cuid())
+  userId         String
+  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  amount         Int
+  reason         String
+  idempotencyKey String   @unique
+  createdAt      DateTime @default(now())
+
+  @@index([userId])
+}
+
+/// Record of privileged actions (role changes, moderation, settings).
+model AuditLog {
+  id         String   @id @default(cuid())
+  actorId    String?
+  actor      User?    @relation(fields: [actorId], references: [id], onDelete: SetNull)
+  action     String
+  targetType String
+  targetId   String?
+  /// JSON-encoded details (kept as text so SQLite and MySQL behave the same).
+  metadata   String?
+  createdAt  DateTime @default(now())
+
+  @@index([actorId])
+  @@index([createdAt])
+}
