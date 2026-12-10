@@ -72,7 +72,7 @@ export function drawFrame(ctx: CanvasRenderingContext2D, frame: FrameId, caption
     ctx.fillStyle = '#FBF8F1';
     ctx.fillRect(0, 0, W, r.y); ctx.fillRect(0, r.y + r.h, W, H - r.y - r.h); ctx.fillRect(0, 0, r.x, H); ctx.fillRect(r.x + r.w, 0, W - r.x - r.w, H);
     ctx.strokeStyle = 'rgba(0,0,0,.08)'; ctx.lineWidth = 2; ctx.strokeRect(r.x, r.y, r.w, r.h);
-    ctx.fillStyle = '#2A2320'; ctx.font = 'italic 700 54px "Cormorant Garamond", Georgia, serif'; ctx.textAlign = 'center';
+    ctx.fillStyle = '#2A2320'; ctx.font = 'italic 700 54px "Playfair Display Variable", Georgia, serif'; ctx.textAlign = 'center';
     ctx.fillText(caption || 'Merry Christmas from Loons Lab', W / 2, H - 120, W - 120);
     ctx.font = '600 22px "Inter", sans-serif'; ctx.fillStyle = '#B93643';
     ctx.fillText(`LOONS SANTA · ${new Date().getFullYear()}`, W / 2, H - 70);
@@ -84,7 +84,7 @@ export function drawFrame(ctx: CanvasRenderingContext2D, frame: FrameId, caption
     const g = ctx.createLinearGradient(0, H - 220, 0, H);
     g.addColorStop(0, 'rgba(10,18,38,0)'); g.addColorStop(1, 'rgba(10,18,38,.85)');
     ctx.fillStyle = g; ctx.fillRect(0, H - 220, W, 220);
-    ctx.fillStyle = '#FFFFFF'; ctx.font = 'italic 700 58px "Cormorant Garamond", Georgia, serif'; ctx.textAlign = 'center';
+    ctx.fillStyle = '#FFFFFF'; ctx.font = 'italic 700 58px "Playfair Display Variable", Georgia, serif'; ctx.textAlign = 'center';
     ctx.shadowColor = 'rgba(0,0,0,.5)'; ctx.shadowBlur = 12;
     ctx.fillText(caption, W / 2, H - 92, W - 140);
   }

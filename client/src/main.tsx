@@ -1,12 +1,9 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
-import '@fontsource/cormorant-garamond/600.css';
-import '@fontsource/cormorant-garamond/700.css';
-import '@fontsource/cormorant-garamond/700-italic.css';
-import '@fontsource/nunito-sans/400.css';
-import '@fontsource/nunito-sans/600.css';
-import '@fontsource/inter/600.css';
-import '@fontsource/inter/700.css';
+// "Elegant Christmas" type: Playfair Display for headings, Inter for text (self-hosted variable fonts, every weight).
+import '@fontsource-variable/playfair-display/wght.css';
+import '@fontsource-variable/playfair-display/wght-italic.css';
+import '@fontsource-variable/inter/wght.css';
 import './theme/global.css';
 import App from './app/App';
 
