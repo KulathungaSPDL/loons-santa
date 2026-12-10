@@ -15,7 +15,7 @@ export function PersonAvatar({ person, size = 32 }: { person: Pick<PersonSummary
 }
 
 /** Searchable colleague picker with ornament avatars. */
-export function PersonPicker({ value, onChange, label = 'Choose a colleague', error, helperText }: { value: PersonSummary | null; onChange: (p: PersonSummary | null) => void; label?: string; error?: boolean; helperText?: string }) {
+export function PersonPicker({ value, onChange, label = 'Choose a colleague', error, helperText, disabledIds, disabledNote = 'Not available' }: { value: PersonSummary | null; onChange: (p: PersonSummary | null) => void; label?: string; error?: boolean; helperText?: string; disabledIds?: string[]; disabledNote?: string }) {
   const { data = [], isPending } = useDirectory();
   return (
     <Autocomplete
@@ -25,12 +25,13 @@ export function PersonPicker({ value, onChange, label = 'Choose a colleague', er
       onChange={(_, v) => onChange(v)}
       getOptionLabel={(p) => p.name}
       isOptionEqualToValue={(a, b) => a.id === b.id}
+      getOptionDisabled={(p) => !!disabledIds?.includes(p.id)}
       renderOption={({ key, ...props }, p) => (
         <Box component="li" key={key} {...props} sx={{ display: 'flex', gap: 1.5, alignItems: 'center' }}>
           <PersonAvatar person={p} size={30} />
           <Box sx={{ minWidth: 0 }}>
             <Typography sx={{ fontSize: 14, fontWeight: 600 }}>{p.name}</Typography>
-            <Typography sx={{ fontSize: 12, color: 'text.secondary' }}>{[p.title, p.team].filter(Boolean).join(' · ')}</Typography>
+            <Typography sx={{ fontSize: 12, color: 'text.secondary' }}>{disabledIds?.includes(p.id) ? disabledNote : [p.title, p.team].filter(Boolean).join(' · ')}</Typography>
           </Box>
         </Box>
       )}

@@ -185,6 +185,9 @@ CREATE TABLE "Redemption" (
     "id" TEXT NOT NULL,
     "rewardId" TEXT NOT NULL,
     "userId" TEXT NOT NULL,
+    "recipientId" TEXT NOT NULL,
+    "message" TEXT,
+    "anonymous" BOOLEAN NOT NULL DEFAULT false,
     "status" TEXT NOT NULL DEFAULT 'PENDING',
     "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
 
@@ -285,7 +288,10 @@ CREATE UNIQUE INDEX "AwardVote_categoryId_voterId_key" ON "AwardVote"("categoryI
 CREATE UNIQUE INDEX "Reward_slug_key" ON "Reward"("slug");
 
 -- CreateIndex
-CREATE UNIQUE INDEX "Redemption_rewardId_userId_key" ON "Redemption"("rewardId", "userId");
+CREATE INDEX "Redemption_recipientId_idx" ON "Redemption"("recipientId");
+
+-- CreateIndex
+CREATE UNIQUE INDEX "Redemption_rewardId_userId_recipientId_key" ON "Redemption"("rewardId", "userId", "recipientId");
 
 -- CreateIndex
 CREATE UNIQUE INDEX "RefreshToken_tokenHash_key" ON "RefreshToken"("tokenHash");
@@ -361,6 +367,9 @@ ALTER TABLE "Redemption" ADD CONSTRAINT "Redemption_rewardId_fkey" FOREIGN KEY (
 
 -- AddForeignKey
 ALTER TABLE "Redemption" ADD CONSTRAINT "Redemption_userId_fkey" FOREIGN KEY ("userId") REFERENCES "User"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "Redemption" ADD CONSTRAINT "Redemption_recipientId_fkey" FOREIGN KEY ("recipientId") REFERENCES "User"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
 -- AddForeignKey
 ALTER TABLE "RefreshToken" ADD CONSTRAINT "RefreshToken_userId_fkey" FOREIGN KEY ("userId") REFERENCES "User"("id") ON DELETE CASCADE ON UPDATE CASCADE;

@@ -158,9 +158,27 @@ export interface RewardView {
   icon: string;
   cost: number;
   stockLeft: number | null;
+  /** You've claimed this one for yourself. */
   claimed: boolean;
+  /** Colleagues you've already gifted this reward to (one gift of each reward per colleague). */
+  giftedTo: string[];
 }
-export interface ShopState { rewards: RewardView[]; balance: number; claims: { id: string; title: string; status: string; createdAt: string }[] }
+export interface ShopGiftSent { id: string; title: string; icon: string; to: PersonSummary; message: string | null; anonymous: boolean; status: string; createdAt: string }
+export interface ShopGiftReceived { id: string; title: string; icon: string; from: PersonSummary | null; message: string | null; status: string; createdAt: string }
+export interface ShopState {
+  rewards: RewardView[];
+  balance: number;
+  /** Rewards you claimed for yourself. */
+  claims: { id: string; title: string; status: string; createdAt: string }[];
+  giftsSent: ShopGiftSent[];
+  giftsReceived: ShopGiftReceived[];
+}
+/** POST /api/shop/:rewardId/redeem. No recipient (or yourself) = claim it for you. */
+export const RedeemSchema = z.object({
+  recipientId: z.string().min(1).optional(),
+  message: z.string().trim().max(200).optional(),
+  anonymous: z.boolean().optional(),
+});
 
 // ——— Secret Santa gift exchange ———
 export type ExchangeStatus = 'DRAFT' | 'DRAWN' | 'REVEALED';

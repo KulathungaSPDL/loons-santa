@@ -48,7 +48,8 @@ model User {
   gameSessions  GameSession[]
   votesCast     AwardVote[]      @relation("Voter")
   votesGot      AwardVote[]      @relation("Nominee")
-  redemptions   Redemption[]
+  redemptions   Redemption[] @relation("RedemptionBuyer")
+  giftsReceived Redemption[] @relation("RedemptionRecipient")
   santaEntries  SecretSantaParticipant[]
   santaGiving   SecretSantaPair[] @relation("SantaGiver")
   santaGetting  SecretSantaPair[] @relation("SantaReceiver")
@@ -244,17 +245,23 @@ model Reward {
   redemptions Redemption[]
 }
 
-/// One claim per employee per reward (enforced by the unique constraint).
+/// A Gift Shop purchase. userId pays the points; recipientId receives the reward (the same person for your own claims).
+/// One per reward per buyer per recipient: claim each reward once for yourself, and gift it once to each colleague.
 model Redemption {
-  id        String   @id @default(cuid())
-  rewardId  String
-  reward    Reward   @relation(fields: [rewardId], references: [id])
-  userId    String
-  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  status    String   @default("PENDING")
-  createdAt DateTime @default(now())
+  id          String   @id @default(cuid())
+  rewardId    String
+  reward      Reward   @relation(fields: [rewardId], references: [id])
+  userId      String
+  user        User     @relation("RedemptionBuyer", fields: [userId], references: [id], onDelete: Cascade)
+  recipientId String
+  recipient   User     @relation("RedemptionRecipient", fields: [recipientId], references: [id], onDelete: Cascade)
+  message     String?
+  anonymous   Boolean  @default(false)
+  status      String   @default("PENDING")
+  createdAt   DateTime @default(now())
 
-  @@unique([rewardId, userId])
+  @@unique([rewardId, userId, recipientId])
+  @@index([recipientId])
 }
 
 /// One row per issued refresh token. Only the SHA-256 hash is stored.
