@@ -1,0 +1,14 @@
+# Netlify hosts the website (client) only. The API + live games server runs elsewhere (Node host).
+[build]
+  base = "."
+  command = "npm run build --workspace @loons-santa/shared && npm run build --workspace client"
+  publish = "client/dist"
+
+[build.environment]
+  NODE_VERSION = "24"
+
+# Single-page app: every route (/village, /admin, …) serves index.html.
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200

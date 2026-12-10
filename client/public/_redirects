@@ -1,0 +1,2 @@
+# Netlify: every app route (/village, /admin, …) loads the single-page app.
+/*    /index.html   200
