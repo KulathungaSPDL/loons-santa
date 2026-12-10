@@ -9,7 +9,11 @@ let socket: Socket | null = null;
  */
 export function getSocket(): Socket {
   if (socket) return socket;
-  socket = io({ path: '/socket.io', transports: ['websocket', 'polling'], autoConnect: false, auth: (cb) => cb({ token: getAccessToken() }) });
+  const options = { path: '/socket.io', transports: ['websocket', 'polling'], autoConnect: false, auth: (cb: (data: object) => void) => cb({ token: getAccessToken() }) };
+  // Hosted (e.g. Netlify): VITE_LIVE_URL points at the backend, because website proxies can't carry WebSockets.
+  // Locally it's empty and Vite's dev proxy handles /socket.io.
+  const liveUrl = import.meta.env.VITE_LIVE_URL as string | undefined;
+  socket = liveUrl ? io(liveUrl.replace(/\/+$/, ''), options) : io(options);
   let retried = false;
   socket.on('connect', () => { retried = false; });
   socket.on('connect_error', async (err) => {
