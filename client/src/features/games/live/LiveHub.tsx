@@ -5,14 +5,19 @@ import { motion } from 'framer-motion';
 import { ArrowRight, Brain, Radio, Snowflake, Swords, Users, UsersRound } from 'lucide-react';
 import { LIVE_TEAMS, type LiveGame, type LiveRoomSummary } from '@loons-santa/shared';
 import { FeaturePage, rise, surface } from '@/components/common/FeaturePage';
-import { request } from '@/services/realtime';
+import { LIVE_GAMES_ENABLED, request } from '@/services/realtime';
+import { LiveOffline } from './LiveOffline';
 import { useErrorToast } from '@/hooks/useCelebrate';
 import { colors, fonts } from '@/theme/tokens';
 
 const GAME_TITLES: Record<LiveGame, string> = { trivia: 'Christmas Trivia Live', tug: 'Reindeer Tug of War', snow: 'Snowball Showdown' };
 
+export default function LiveHubPage() {
+  return LIVE_GAMES_ENABLED ? <LiveHub /> : <LiveOffline />;
+}
+
 /** Live multiplayer lobby: host a game, join with a code, or hop into an open room. */
-export default function LiveHub() {
+function LiveHub() {
   const navigate = useNavigate();
   const showError = useErrorToast();
   const [code, setCode] = useState('');

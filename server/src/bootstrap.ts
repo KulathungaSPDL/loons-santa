@@ -10,7 +10,9 @@ import { hashPassword } from './modules/auth/service.js';
  * Everyone else is added by that admin from the Employees page.
  */
 export async function bootstrap() {
-  await seedCatalogue({ overwrite: false });
+  // Cheap check first: serverless functions run this on every cold start.
+  const [categories, rewards] = await Promise.all([prisma.awardCategory.count(), prisma.reward.count()]);
+  if (!categories || !rewards) await seedCatalogue({ overwrite: false });
 
   const email = process.env.ADMIN_EMAIL?.trim().toLowerCase();
   const password = process.env.ADMIN_PASSWORD;

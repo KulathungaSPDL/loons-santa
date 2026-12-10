@@ -36,10 +36,22 @@ All use the password **`LoonsSanta2026!`** (override with `SEED_PASSWORD`). The 
 | elf@loons.test | Moderator |
 | explorer@loons.test, ivy@, rudy@, snow@ | Employee |
 
-## Deploy (Netlify website + Render backend)
+## Deploy on Netlify (website + API + database, free)
 
-- **Backend → Render** ([render.yaml](render.yaml)): Render → New → Blueprint → this repo. Set `CLIENT_ORIGIN` (the Netlify URL), `ADMIN_EMAIL`, `ADMIN_NAME`, `ADMIN_PASSWORD` (10+ chars). Each start runs `prisma migrate deploy`, adds any missing award categories / shop rewards, and creates the first Super Admin if there isn't one. No demo accounts in production. SQLite lives on a 1 GB persistent disk at `/var/data` (needs Render's paid Starter instance). Run a single instance: live game rooms are in memory.
-- **Website → Netlify** ([netlify.toml](netlify.toml)): import the repo; build settings come from the file. `/api/*` is proxied to the backend (so the login cookie is first-party) and `VITE_LIVE_URL` points live games straight at the backend. If your Render URL differs from `https://loons-santa-api.onrender.com`, update both places in `netlify.toml` (and `client/public/_redirects` for drag-and-drop deploys).
+Everything runs on Netlify ([netlify.toml](netlify.toml)): the website, the API as one Netlify Function ([netlify/functions/api.mts](netlify/functions/api.mts), the same Express app), and the data in **Netlify DB** (Postgres).
+
+1. Netlify → Add new site → Import from GitHub → this repo. Build settings come from 
+etlify.toml.
+2. Add a database: site → **Extensions / Netlify DB** → create (sets NETLIFY_DATABASE_URL). Claim it to a free Neon account when Netlify asks, or it expires.
+3. Site → Environment variables: ADMIN_EMAIL, ADMIN_NAME, ADMIN_PASSWORD (10+ chars). Redeploy.
+4. Log in with that admin and add people under Admin → Employees.
+
+The build (
+pm run build:netlify) writes server/prisma/postgres/schema.prisma from the main schema, generates the Postgres client and runs prisma migrate deploy. The login secret is derived from the database URL unless JWT_ACCESS_SECRET is set. Live multiplayer games need a long-running server, so the Netlify build switches them off (VITE_LIVE_GAMES=off). Locally nothing changes: SQLite + demo data.
+
+**Changing the schema later:** edit schema.prisma, run 
+pm run db:migrate (SQLite) and add a matching Postgres migration under server/prisma/postgres/migrations/ (
+px prisma migrate diff --config prisma.netlify.config.ts --from-config-datasource --to-schema prisma/postgres/schema.prisma --script against a Postgres URL).
 
 ## Phases 3–5 status: every building works
 All features run on the real API and database; points are awarded and checked on the server.

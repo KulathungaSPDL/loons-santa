@@ -9,6 +9,7 @@
     "build": "prisma generate && tsc -p tsconfig.build.json",
     "start": "node dist/index.js",
     "start:prod": "prisma migrate deploy && node dist/index.js",
+    "netlify:db": "node scripts/netlify-db.mjs",
     "typecheck": "prisma generate && tsc -p tsconfig.json --noEmit",
     "db:migrate": "prisma migrate dev",
     "db:seed": "prisma db seed",
@@ -19,6 +20,7 @@
   "dependencies": {
     "@loons-santa/shared": "*",
     "@prisma/adapter-better-sqlite3": "7.10.1",
+    "@prisma/adapter-pg": "7.10.1",
     "@prisma/client": "7.10.1",
     "bcryptjs": "^3.0.3",
     "better-sqlite3": "^12.11.1",
@@ -29,6 +31,8 @@
     "express-rate-limit": "^8.7.5",
     "helmet": "^9.0.0",
     "jose": "^6.3.1",
+    "pg": "^8.23.1",
+    "serverless-http": "^4.0.0",
     "socket.io": "^4.8.4",
     "zod": "^4.6.7"
   },
@@ -38,6 +42,7 @@
     "@types/cors": "^2.8.19",
     "@types/express": "^5.0.6",
     "@types/node": "^26.6.11",
+    "@types/pg": "^8.23.1",
     "prisma": "7.10.1",
     "tsx": "^4.23.15",
     "typescript": "^5.9.3"

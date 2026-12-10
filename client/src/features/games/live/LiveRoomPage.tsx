@@ -15,8 +15,14 @@ import { useLiveRoom, type FloatingReaction } from './useLiveRoom';
 import { TriviaView } from './TriviaView';
 import { TugView } from './TugView';
 import { SnowRules, SnowView } from './SnowView';
+import { LiveOffline } from './LiveOffline';
+import { LIVE_GAMES_ENABLED } from '@/services/realtime';
 
-export default function LiveRoomPage() {
+export default function LiveRoomRoute() {
+  return LIVE_GAMES_ENABLED ? <LiveRoomPage /> : <LiveOffline />;
+}
+
+function LiveRoomPage() {
   const { code = '' } = useParams();
   const room = useLiveRoom(code.toUpperCase());
   const { state, error, closed } = room;

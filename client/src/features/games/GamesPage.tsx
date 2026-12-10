@@ -43,7 +43,7 @@ export default function GamesPage() {
               <Typography sx={{ fontFamily: fonts.ui, fontSize: 11, fontWeight: 800, letterSpacing: '.2em', color: '#fff' }}>LIVE · MULTIPLAYER</Typography>
             </Box>
             <Typography sx={{ mt: 1.5, fontFamily: fonts.display, fontWeight: 700, fontSize: { xs: 32, md: 44 }, lineHeight: 1.02, color: '#fff' }}>Play together, live</Typography>
-            <Typography sx={{ mt: 1, fontSize: 15.5, color: 'rgba(255,255,255,.85)', maxWidth: 560 }}>Christmas Trivia Live and Reindeer Tug of War: the whole team at once, solo or team vs team, with live reactions.</Typography>
+            <Typography sx={{ mt: 1, fontSize: 15.5, color: 'rgba(255,255,255,.85)', maxWidth: 560 }}>Snowball Showdown in 3D, Christmas Trivia Live and Reindeer Tug of War: the whole team at once, team vs team, with live reactions.</Typography>
           </Box>
           <Box sx={{ position: 'relative', display: 'flex', gap: 1, fontSize: 44 }}>🧠🦌🧝</Box>
           <Box className="go" sx={{ position: 'relative', display: 'flex', alignItems: 'center', gap: 1, px: 3, height: 52, borderRadius: 999, background: colors.goldSoft, color: colors.night, fontFamily: fonts.ui, fontWeight: 800, transition: 'transform .3s' }}>Play live <ArrowRight size={18} /></Box>
