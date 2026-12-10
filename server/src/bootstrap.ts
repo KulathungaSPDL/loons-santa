@@ -1,5 +1,5 @@
 import { prisma } from './db.js';
-import { seedCatalogue } from './lib/catalogue.js';
+import { awardsOutOfDate, seedCatalogue } from './lib/catalogue.js';
 import { awardPoints } from './lib/points.js';
 import { hashPassword } from './modules/auth/service.js';
 
@@ -11,8 +11,8 @@ import { hashPassword } from './modules/auth/service.js';
  */
 export async function bootstrap() {
   // Cheap check first: serverless functions run this on every cold start.
-  const [categories, rewards] = await Promise.all([prisma.awardCategory.count(), prisma.reward.count()]);
-  if (!categories || !rewards) await seedCatalogue({ overwrite: false });
+  const [stale, rewards] = await Promise.all([awardsOutOfDate(), prisma.reward.count()]);
+  if (stale || !rewards) await seedCatalogue({ overwrite: false });
 
   const email = process.env.ADMIN_EMAIL?.trim().toLowerCase();
   const password = process.env.ADMIN_PASSWORD;

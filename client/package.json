@@ -13,6 +13,7 @@
     "@emotion/react": "^11.14.0",
     "@emotion/styled": "^11.14.1",
     "@fontsource-variable/inter": "^5.3.1",
+    "@fontsource-variable/jetbrains-mono": "^5.3.1",
     "@fontsource-variable/playfair-display": "^5.3.1",
     "@loons-santa/shared": "^0.1.0",
     "@mui/material": "^7.3.11",

@@ -1,15 +1,5 @@
+import { AWARD_CATEGORIES } from '@loons-santa/shared';
 import { prisma } from '../db.js';
-
-const CATEGORIES = [
-  ['bug-slayer', 'Bug Slayer', 'Fixed the bug nobody else could find.', 'bug'],
-  ['coffee-legend', 'Coffee Legend', 'Keeps the team running, one cup at a time.', 'coffee'],
-  ['festive-spirit', 'Most Festive Spirit', 'Brings the Christmas cheer every single day.', 'sparkles'],
-  ['team-player', 'Team Player of the Year', 'Always the first to help a teammate.', 'handshake'],
-  ['rising-star', 'Rising Star', 'Joined recently and already shining bright.', 'star'],
-  ['meme-lord', 'Chief Meme Officer', 'The reason the team chat is never boring.', 'laugh'],
-  ['calm-captain', 'Calm in the Storm', 'Keeps everyone steady when deadlines hit.', 'anchor'],
-  ['idea-elf', 'Idea Elf', 'Comes up with the ideas that make us better.', 'lightbulb'],
-] as const;
 
 const REWARDS = [
   ['coffee-voucher', 'Coffee voucher', 'A hot drink of your choice from the café downstairs.', 'coffee', 300, null],
@@ -22,14 +12,26 @@ const REWARDS = [
   ['golden-ornament', 'Golden ornament', 'A real golden ornament with your name, for your own tree.', 'gem', 1100, 8],
 ] as const;
 
+/** True when the award categories in the database don't match the shared list (added, removed or renamed). */
+export async function awardsOutOfDate() {
+  const rows = await prisma.awardCategory.findMany({ select: { slug: true, title: true, description: true, icon: true, sortOrder: true } });
+  if (rows.length !== AWARD_CATEGORIES.length) return true;
+  return AWARD_CATEGORIES.some((c, i) => {
+    const r = rows.find((x) => x.slug === c.slug);
+    return !r || r.title !== c.title || r.description !== c.description || r.icon !== c.icon || r.sortOrder !== i;
+  });
+}
+
 /**
- * Award categories and Gift Shop rewards, upserted by slug.
- * `overwrite: false` only adds missing ones, so production stock levels are never reset.
+ * Award categories follow the shared list exactly (retired ones are removed with their votes).
+ * Gift Shop rewards are upserted by slug; `overwrite: false` only adds missing ones, so stock levels are never reset.
  */
 export async function seedCatalogue({ overwrite }: { overwrite: boolean }) {
-  for (const [i, [slug, title, description, icon]] of CATEGORIES.entries()) {
+  const slugs = AWARD_CATEGORIES.map((c) => c.slug);
+  await prisma.awardCategory.deleteMany({ where: { slug: { notIn: slugs } } });
+  for (const [i, { slug, title, description, icon }] of AWARD_CATEGORIES.entries()) {
     const data = { title, description, icon, sortOrder: i };
-    await prisma.awardCategory.upsert({ where: { slug }, update: overwrite ? data : {}, create: { slug, ...data } });
+    await prisma.awardCategory.upsert({ where: { slug }, update: data, create: { slug, ...data } });
   }
   for (const [i, [slug, title, description, icon, cost, stock]] of REWARDS.entries()) {
     const data = { title, description, icon, cost, stock, sortOrder: i };
