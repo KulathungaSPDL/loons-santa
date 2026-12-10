@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { audioEngine } from '@/services/audioEngine';
 
 interface AudioState {
@@ -10,10 +10,31 @@ interface AudioState {
 }
 
 const AudioCtx = createContext<AudioState | null>(null);
+const MUSIC_KEY = 'ls-music';
+const GESTURES = ['pointerdown', 'keydown', 'touchstart'] as const;
+
+const storedMusic = () => {
+  try { return localStorage.getItem(MUSIC_KEY) !== 'off'; } catch { return true; }
+};
 
 export function AudioProvider({ children }: { children: ReactNode }) {
   const [soundOn, setSoundOn] = useState(false);
-  const [musicOn, setMusicOn] = useState(false);
+  // Christmas music is on by default; a visitor who pauses it stays paused on later visits.
+  const [musicOn, setMusicOn] = useState(storedMusic);
+  const musicRef = useRef(musicOn);
+  musicRef.current = musicOn;
+
+  // Browsers only allow sound after the first click/tap/key press, so start the music then.
+  useEffect(() => {
+    if (!musicRef.current) return;
+    const stop = () => GESTURES.forEach((g) => window.removeEventListener(g, start, true));
+    function start() {
+      stop();
+      if (musicRef.current) void audioEngine.setMusic(true);
+    }
+    GESTURES.forEach((g) => window.addEventListener(g, start, true));
+    return stop;
+  }, []);
 
   const toggleSound = useCallback(() => {
     setSoundOn((prev) => {
@@ -25,8 +46,10 @@ export function AudioProvider({ children }: { children: ReactNode }) {
 
   const toggleMusic = useCallback(() => {
     setMusicOn((prev) => {
-      void audioEngine.setMusic(!prev);
-      return !prev;
+      const next = !prev;
+      try { localStorage.setItem(MUSIC_KEY, next ? 'on' : 'off'); } catch { /* private mode */ }
+      void audioEngine.setMusic(next);
+      return next;
     });
   }, []);
 

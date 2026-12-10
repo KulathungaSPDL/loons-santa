@@ -16,12 +16,14 @@ import { gamesRouter } from './modules/games/routes.js';
 import { leaderboardRouter } from './modules/leaderboard/routes.js';
 import { awardsRouter } from './modules/awards/routes.js';
 import { shopRouter } from './modules/shop/routes.js';
+import { exchangeRouter } from './modules/exchange/routes.js';
 import { requireAuth } from './middleware/auth.js';
 import { errorHandler, notFound } from './middleware/error.js';
 
 export function createApp() {
   const app = express();
   app.disable('x-powered-by');
+  app.set('trust proxy', env.TRUST_PROXY);
   app.use(helmet());
   app.use(cors({ origin: env.CLIENT_ORIGIN, credentials: true }));
   app.use(express.json({ limit: '100kb' }));
@@ -40,6 +42,7 @@ export function createApp() {
   app.use('/api/leaderboard', requireAuth, leaderboardRouter);
   app.use('/api/awards', requireAuth, awardsRouter);
   app.use('/api/shop', requireAuth, shopRouter);
+  app.use('/api/exchange', requireAuth, exchangeRouter);
 
   app.use(notFound);
   app.use(errorHandler);

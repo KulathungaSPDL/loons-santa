@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import { OrbitControls } from '@react-three/drei';
 import * as THREE from 'three';
@@ -7,13 +7,18 @@ import { useVillage, ringPosition } from '../VillageState';
 
 // Lower and further back than before, so the aurora sky and mountains sit above the village.
 const HOME = new THREE.Vector3(0, 10.5, 28);
+const INTRO_MAX_SECONDS = 3;
 
 /** Orbit controls for exploring + a smooth fly-to when a building is chosen. */
 export function CameraRig({ reduced }: { reduced: boolean }) {
   const controls = useRef<OrbitControlsImpl>(null);
   const { camera } = useThree();
   const { selected, hovered } = useVillage();
-  const intro = useRef(!reduced);
+  // The intro glide must always end, otherwise it keeps pulling the camera home
+  // every frame and the user can't rotate. It ends on the first drag/zoom,
+  // when the camera is close enough, or after a few seconds, whichever comes first.
+  const [introDone, setIntroDone] = useState(reduced);
+  const introTime = useRef(0);
 
   useEffect(() => {
     if (reduced) return;
@@ -36,11 +41,11 @@ export function CameraRig({ reduced }: { reduced: boolean }) {
       c.update();
       return;
     }
-    if (intro.current) {
-      const k = 1 - Math.pow(0.15, dt);
-      camera.position.lerp(HOME, k);
-      if (camera.position.distanceTo(HOME) < 0.2) intro.current = false;
+    if (!introDone) {
+      introTime.current += dt;
+      camera.position.lerp(HOME, 1 - Math.pow(0.15, dt));
       c.update();
+      if (camera.position.distanceTo(HOME) < 1 || introTime.current > INTRO_MAX_SECONDS) setIntroDone(true);
     }
   });
 
@@ -57,7 +62,8 @@ export function CameraRig({ reduced }: { reduced: boolean }) {
       maxDistance={38}
       minPolarAngle={0.35}
       maxPolarAngle={1.36}
-      autoRotate={!reduced && !hovered && !selected}
+      onStart={() => setIntroDone(true)}
+      autoRotate={introDone && !reduced && !hovered && !selected}
       autoRotateSpeed={0.35}
       rotateSpeed={0.6}
       zoomSpeed={0.7}

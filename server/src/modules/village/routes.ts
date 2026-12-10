@@ -19,6 +19,7 @@ villageRouter.get('/activity', async (req, res) => {
     prisma.awardCategory.count(),
     prisma.awardVote.count({ where: { voterId: me } }),
   ]);
+  const mission = await prisma.secretSantaParticipant.findFirst({ where: { userId: me, revealedAt: null, event: { status: 'DRAWN' } } });
   res.json({
     unreadLetters,
     spinReady: !spin,
@@ -27,5 +28,6 @@ villageRouter.get('/activity', async (req, res) => {
     wishesToday,
     ornamentsToday,
     awardsToVote: Math.max(0, categories - myVotes),
+    missionReady: !!mission,
   } satisfies VillageActivity);
 });

@@ -2,7 +2,8 @@ import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Box, Button, ButtonBase, CircularProgress, Dialog, FormControlLabel, IconButton, Skeleton, Switch, TextField, Tooltip, Typography } from '@mui/material';
 import { AnimatePresence, motion } from 'framer-motion';
-import { Check, CheckCheck, Flag, Inbox, PenLine, Send, X } from 'lucide-react';
+import { Check, CheckCheck, Flag, Gift, Inbox, PenLine, Send, X } from 'lucide-react';
+import { GiftExchange } from './exchange/GiftExchange';
 import { ENVELOPES, LETTERS_PER_DAY, SendLetterSchema, type Envelope as EnvelopeKind, type LetterView, type PersonSummary } from '@loons-santa/shared';
 import { FeaturePage, rise, surface } from '@/components/common/FeaturePage';
 import { PersonAvatar, PersonPicker } from '@/components/common/PersonPicker';
@@ -14,10 +15,11 @@ import { timeAgo } from '@/utils/time';
 import { colors, fonts } from '@/theme/tokens';
 import { Envelope, ENVELOPE_STYLE } from './Envelope';
 
-type Tab = 'inbox' | 'write' | 'sent';
+type Tab = 'exchange' | 'inbox' | 'write' | 'sent';
 
 export default function SantaRoomPage() {
-  const [tab, setTab] = useState<Tab>('inbox');
+  const [tab, setTab] = useState<Tab>('exchange');
+  const [writeTo, setWriteTo] = useState<PersonSummary | null>(null);
   const { data: inbox } = useQuery({ queryKey: ['letters', 'inbox'], queryFn: async () => (await api.get<LetterView[]>('/letters/inbox')).data, refetchInterval: 30_000 });
   const unread = inbox?.filter((l) => !l.readAt).length ?? 0;
 
@@ -25,13 +27,13 @@ export default function SantaRoomPage() {
     <FeaturePage
       overline="Santa’s House · Secret Christmas Room"
       title="Secret Santa"
-      description="Leave a kind letter for a colleague, signed or as a secret Santa, and open the letters waiting for you."
+      description="Open your gift box to discover who you’re buying for, then leave kind letters for colleagues, signed or as a secret Santa."
       tint="#B93643"
       maxWidth={1120}
       aside={<Box sx={{ width: 92, display: { xs: 'none', md: 'block' } }}><Elf size={999} width="100%" /></Box>}
     >
-      <Box role="tablist" aria-label="Letters" sx={{ display: 'inline-flex', p: 0.6, mb: 3, borderRadius: 999, background: 'rgba(16,27,53,.6)', border: '1px solid rgba(216,174,97,.14)', backdropFilter: 'blur(10px)' }}>
-        {([['inbox', 'Inbox', Inbox], ['write', 'Write a letter', PenLine], ['sent', 'Sent', Send]] as const).map(([id, label, Icon]) => (
+      <Box role="tablist" aria-label="Santa's House" sx={{ display: 'inline-flex', maxWidth: '100%', overflowX: 'auto', scrollbarWidth: 'none', '& > *': { flexShrink: 0 }, p: 0.6, mb: 3, borderRadius: 999, background: 'rgba(16,27,53,.6)', border: '1px solid rgba(216,174,97,.14)', backdropFilter: 'blur(10px)' }}>
+        {([['exchange', 'Gift Exchange', Gift], ['inbox', 'Inbox', Inbox], ['write', 'Write a letter', PenLine], ['sent', 'Sent', Send]] as const).map(([id, label, Icon]) => (
           <ButtonBase key={id} role="tab" aria-selected={tab === id} onClick={() => setTab(id)}
             sx={{ gap: 1, px: { xs: 1.5, sm: 2.25 }, height: 40, borderRadius: 999, fontFamily: fonts.ui, fontWeight: 600, fontSize: 14, transition: 'all .25s', color: tab === id ? colors.night : 'rgba(245,235,214,.75)', background: tab === id ? colors.gold : 'transparent' }}>
             <Icon size={16} />
@@ -43,8 +45,9 @@ export default function SantaRoomPage() {
 
       <AnimatePresence mode="wait">
         <motion.div key={tab} initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} transition={{ duration: 0.3 }}>
+          {tab === 'exchange' && <GiftExchange onWriteTo={(p) => { setWriteTo(p); setTab('write'); }} />}
           {tab === 'inbox' && <InboxTab letters={inbox} onWrite={() => setTab('write')} />}
-          {tab === 'write' && <WriteTab onSent={() => setTab('sent')} />}
+          {tab === 'write' && <WriteTab initialTo={writeTo} onSent={() => setTab('sent')} />}
           {tab === 'sent' && <SentTab />}
         </motion.div>
       </AnimatePresence>
@@ -141,11 +144,11 @@ function OpenedLetter({ letter, onClose, onReport }: { letter: LetterView; onClo
 
 // ——— Write ———
 
-function WriteTab({ onSent }: { onSent: () => void }) {
+function WriteTab({ onSent, initialTo = null }: { onSent: () => void; initialTo?: PersonSummary | null }) {
   const queryClient = useQueryClient();
   const celebrate = useCelebrate();
   const showError = useErrorToast();
-  const [to, setTo] = useState<PersonSummary | null>(null);
+  const [to, setTo] = useState<PersonSummary | null>(initialTo);
   const [envelope, setEnvelope] = useState<EnvelopeKind>('GOLD');
   const [body, setBody] = useState('');
   const [anonymous, setAnonymous] = useState(true);

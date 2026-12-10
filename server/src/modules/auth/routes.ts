@@ -1,5 +1,5 @@
 import { Router, type CookieOptions, type Response } from 'express';
-import rateLimit from 'express-rate-limit';
+import rateLimit, { ipKeyGenerator } from 'express-rate-limit';
 import { LoginSchema, type AuthResponse } from '@loons-santa/shared';
 import { env } from '../../config/env.js';
 import { login, logout, refresh, type Session } from './service.js';
@@ -20,18 +20,32 @@ function sendSession(res: Response, session: Session) {
   res.json({ accessToken: session.accessToken, user: session.user } satisfies AuthResponse);
 }
 
-// Slows down password guessing: 10 failed attempts per IP per 15 minutes.
-const loginLimiter = rateLimit({
+// Slows down password guessing without letting one person's typos lock out a whole office
+// (everyone in an office often shares one public IP):
+// - 10 failed attempts per account per IP every 15 minutes
+// - plus a looser 100 failures per IP to stop guessing across many accounts.
+const tooMany = { error: 'TOO_MANY_ATTEMPTS', message: 'Too many sign-in attempts. Try again in a few minutes.' };
+const perAccountLimiter = rateLimit({
   windowMs: 15 * 60_000,
   limit: 10,
   skipSuccessfulRequests: true,
   standardHeaders: 'draft-8',
   legacyHeaders: false,
-  message: { error: 'TOO_MANY_ATTEMPTS', message: 'Too many sign-in attempts. Try again in a few minutes.' },
+  keyGenerator: (req) => `${ipKeyGenerator(req.ip ?? '')}:${String(req.body?.email ?? '').trim().toLowerCase()}`,
+  message: tooMany,
 });
+const perIpLimiter = rateLimit({
+  windowMs: 15 * 60_000,
+  limit: 100,
+  skipSuccessfulRequests: true,
+  standardHeaders: 'draft-8',
+  legacyHeaders: false,
+  message: tooMany,
+});
+const loginLimiter = [perIpLimiter, perAccountLimiter];
 
 /** POST /api/auth/login  { email, password } → { accessToken, user } + refresh cookie */
-authRouter.post('/login', loginLimiter, async (req, res) => {
+authRouter.post('/login', ...loginLimiter, async (req, res) => {
   const input = LoginSchema.parse(req.body);
   sendSession(res, await login(input, req.get('user-agent')));
 });

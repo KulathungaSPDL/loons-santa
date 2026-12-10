@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
-import { Alert, Box, ButtonBase, InputAdornment, Skeleton, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, TextField, Typography } from '@mui/material';
-import { Search } from 'lucide-react';
+import { Alert, Box, Button, ButtonBase, InputAdornment, Skeleton, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, TextField, Typography } from '@mui/material';
+import { Search, UserCog } from 'lucide-react';
+import { Link as RouterLink } from 'react-router-dom';
 import { ROLES, ROLE_LABELS, type Role, type UserSummary } from '@loons-santa/shared';
 import { Bauble } from '@/components/common/Bauble';
 import { errorMessage } from '@/services/api';
@@ -43,6 +44,7 @@ export function EmployeesTable({ users, isPending, error }: Props) {
           <Typography sx={{ fontFamily: fonts.ui, fontWeight: 700, fontSize: 15, color: colors.white }}>Employees</Typography>
           <Typography sx={{ fontSize: 12.5, color: 'rgba(245,235,214,.5)' }}>{users ? `${rows.length} of ${users.length} shown` : 'Loading…'}</Typography>
         </Box>
+        <Button component={RouterLink} to="/admin/employees" variant="ghost" size="small" startIcon={<UserCog size={15} />} sx={{ minHeight: 36 }}>Manage team</Button>
         <TextField
           size="small" placeholder="Search name, email, team" value={query} onChange={(e) => setQuery(e.target.value)}
           slotProps={{ input: { startAdornment: <InputAdornment position="start"><Search size={15} color="rgba(245,235,214,.5)" /></InputAdornment> }, htmlInput: { 'aria-label': 'Search employees' } }}

@@ -30,6 +30,9 @@ model User {
   team         String    @default("")
   bio          String    @default("")
   avatarColor  String    @default("#B93643")
+  /// Contact details managed by admins (and the employee). Used as Secret Santa delivery details.
+  phone        String    @default("")
+  address      String    @default("")
   role         Role      @default(EMPLOYEE)
   isActive     Boolean   @default(true)
   lastLoginAt  DateTime?
@@ -49,6 +52,57 @@ model User {
   votesCast     AwardVote[]      @relation("Voter")
   votesGot      AwardVote[]      @relation("Nominee")
   redemptions   Redemption[]
+  santaEntries  SecretSantaParticipant[]
+  santaGiving   SecretSantaPair[] @relation("SantaGiver")
+  santaGetting  SecretSantaPair[] @relation("SantaReceiver")
+}
+
+// ——— Secret Santa gift exchange ———
+
+/// One gift exchange. DRAFT → (draw) → DRAWN → (admin reveals Santas) → REVEALED.
+model SecretSantaEvent {
+  id           String    @id @default(cuid())
+  name         String
+  budget       String    @default("")
+  exchangeDate DateTime?
+  status       String    @default("DRAFT")
+  createdById  String?
+  drawnAt      DateTime?
+  createdAt    DateTime  @default(now())
+
+  participants SecretSantaParticipant[]
+  pairs        SecretSantaPair[]
+}
+
+model SecretSantaParticipant {
+  id         String           @id @default(cuid())
+  eventId    String
+  event      SecretSantaEvent @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  userId     String
+  user       User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// What this person would love to receive (only their Secret Santa sees it).
+  wishes     String           @default("")
+  /// Where to deliver the gift. Shown only to this person's Secret Santa (and to admins who manage the exchange).
+  address    String           @default("")
+  phone      String           @default("")
+  /// When they opened their mission (so admins can see progress without seeing pairs).
+  revealedAt DateTime?
+
+  @@unique([eventId, userId])
+}
+
+/// Who gives to whom. Only the giver can read their own row through the API.
+model SecretSantaPair {
+  id         String           @id @default(cuid())
+  eventId    String
+  event      SecretSantaEvent @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  giverId    String
+  giver      User             @relation("SantaGiver", fields: [giverId], references: [id], onDelete: Cascade)
+  receiverId String
+  receiver   User             @relation("SantaReceiver", fields: [receiverId], references: [id], onDelete: Cascade)
+
+  @@unique([eventId, giverId])
+  @@unique([eventId, receiverId])
 }
 
 // ——— Magic Tree ———

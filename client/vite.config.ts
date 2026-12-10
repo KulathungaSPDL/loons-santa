@@ -7,7 +7,11 @@ export default defineConfig({
   resolve: { alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) } },
   server: {
     port: 5173,
-    proxy: { '/api': 'http://localhost:4000' },
+    proxy: {
+      '/api': 'http://localhost:4000',
+      // Live multiplayer games (Socket.IO, WebSocket upgrade)
+      '/socket.io': { target: 'http://localhost:4000', ws: true },
+    },
   },
   build: {
     chunkSizeWarningLimit: 1200,

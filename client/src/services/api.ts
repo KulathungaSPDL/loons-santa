@@ -21,6 +21,9 @@ export function setAccessToken(token: string | null) {
   accessToken = token;
 }
 
+/** Current in-memory access token (used by the live-games socket handshake). */
+export const getAccessToken = () => accessToken;
+
 /** Called when a refresh fails mid-session (cookie expired, revoked, signed out elsewhere). */
 export function setSessionLostHandler(handler: () => void) {
   onSessionLost = handler;

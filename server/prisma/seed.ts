@@ -5,6 +5,7 @@
 import 'dotenv/config';
 import { prisma } from '../src/db.js';
 import { hashPassword } from '../src/modules/auth/service.js';
+import { seedCatalogue } from '../src/lib/catalogue.js';
 
 if (process.env.NODE_ENV === 'production') {
   console.error('Refusing to seed demo accounts in production.');
@@ -40,41 +41,10 @@ async function main() {
       await prisma.pointTransaction.upsert({ where: { idempotencyKey: key }, update: {}, create: { userId: user.id, amount, reason, idempotencyKey: key } });
     }
   }
-  await seedCatalogue();
+  await seedCatalogue({ overwrite: true });
   await seedStarterContent();
   console.log(`Seeded ${people.length} demo accounts. Password for all: ${PASSWORD}`);
   console.table(people.map(({ email, role }) => ({ email, role })));
-}
-
-/** Award categories and Gift Shop rewards: real configuration, upserted by slug. */
-async function seedCatalogue() {
-  const categories = [
-    ['bug-slayer', 'Bug Slayer', 'Fixed the bug nobody else could find.', 'bug'],
-    ['coffee-legend', 'Coffee Legend', 'Keeps the team running, one cup at a time.', 'coffee'],
-    ['festive-spirit', 'Most Festive Spirit', 'Brings the Christmas cheer every single day.', 'sparkles'],
-    ['team-player', 'Team Player of the Year', 'Always the first to help a teammate.', 'handshake'],
-    ['rising-star', 'Rising Star', 'Joined recently and already shining bright.', 'star'],
-    ['meme-lord', 'Chief Meme Officer', 'The reason the team chat is never boring.', 'laugh'],
-    ['calm-captain', 'Calm in the Storm', 'Keeps everyone steady when deadlines hit.', 'anchor'],
-    ['idea-elf', 'Idea Elf', 'Comes up with the ideas that make us better.', 'lightbulb'],
-  ];
-  for (const [i, [slug, title, description, icon]] of categories.entries()) {
-    await prisma.awardCategory.upsert({ where: { slug }, update: { title, description, icon, sortOrder: i }, create: { slug, title, description, icon, sortOrder: i } });
-  }
-
-  const rewards = [
-    ['coffee-voucher', 'Coffee voucher', 'A hot drink of your choice from the café downstairs.', 'coffee', 300, null],
-    ['late-start', 'Late-start morning', 'Start two hours later on a day you choose (with your lead’s OK).', 'alarm-clock-off', 900, null],
-    ['desk-plant', 'Desk plant', 'A little green friend for your desk.', 'sprout', 500, 15],
-    ['team-pizza', 'Team pizza lunch', 'Pizza for your whole team, on Santa.', 'pizza', 2500, 3],
-    ['loons-hoodie', 'Loons Lab hoodie', 'The limited Christmas-edition hoodie.', 'shirt', 1500, 10],
-    ['charity-gift', 'Gift to charity', 'We donate on your behalf to the children’s charity of the year.', 'heart-handshake', 400, null],
-    ['book-voucher', 'Book voucher', 'A voucher for the bookshop of your choice.', 'book-open', 700, 20],
-    ['golden-ornament', 'Golden ornament', 'A real golden ornament with your name, for your own tree.', 'gem', 1100, 8],
-  ] as const;
-  for (const [i, [slug, title, description, icon, cost, stock]] of rewards.entries()) {
-    await prisma.reward.upsert({ where: { slug }, update: { title, description, icon, cost, stock, sortOrder: i }, create: { slug, title, description, icon, cost, stock, sortOrder: i } });
-  }
 }
 
 /** A little life in the village on first run. Only added when those areas are still empty. */
@@ -118,6 +88,38 @@ async function seedStarterContent() {
     for (const [slot, [who, shape, color, message]] of ornaments.entries()) {
       await prisma.ornament.create({ data: { userId: id(who), shape, color, message, slot, createdAt: ago(10 - slot) } });
     }
+  }
+
+  if ((await prisma.secretSantaEvent.count()) === 0) {
+    const event = await prisma.secretSantaEvent.create({
+      data: { name: 'Loons Secret Santa 2026', budget: 'LKR 5,000', exchangeDate: new Date(new Date().getFullYear(), 11, 23, 15, 0, 0), createdById: id('admin') },
+    });
+    const wishes: Record<string, string> = {
+      ivy: 'Anything for my desk plants 🌱, nice notebooks, dark chocolate.',
+      rudy: 'Board games, coffee beans, funny socks. No candles please!',
+      snow: 'Puzzles, tea, anything with cats on it.',
+      elf: 'Christmas sweaters, karaoke mic, sweets.',
+    };
+    for (const who of ['santa', 'admin', 'elf', 'explorer', 'ivy', 'rudy', 'snow']) {
+      await prisma.secretSantaParticipant.create({ data: { eventId: event.id, userId: id(who), wishes: wishes[who] ?? '' } });
+    }
+  }
+
+  // Demo delivery details (fictional). Only fills blanks, so real entries are never overwritten.
+  const demoDelivery: Record<string, [string, string]> = {
+    santa: ['North Pole Office, 1 Reindeer Lane, Colombo 03', '+94 77 000 0001'],
+    admin: ['No. 24, Holly Gardens, Colombo 05', '+94 77 000 0002'],
+    elf: ['No. 7, Jingle Mews, Nugegoda', '+94 77 000 0003'],
+    explorer: ['No. 12, Snowflake Avenue, Rajagiriya', '+94 77 000 0004'],
+    ivy: ['No. 45, Evergreen Road, Dehiwala', '+94 77 000 0005'],
+    rudy: ['No. 3, Candy Cane Close, Battaramulla', '+94 77 000 0006'],
+    snow: ['No. 18, Frost Street, Kandy', '+94 77 000 0007'],
+  };
+  for (const [who, [address, phone]] of Object.entries(demoDelivery)) {
+    await prisma.secretSantaParticipant.updateMany({ where: { userId: id(who), address: '' }, data: { address } });
+    await prisma.secretSantaParticipant.updateMany({ where: { userId: id(who), phone: '' }, data: { phone } });
+    await prisma.user.updateMany({ where: { id: id(who), address: '' }, data: { address } });
+    await prisma.user.updateMany({ where: { id: id(who), phone: '' }, data: { phone } });
   }
 
   if ((await prisma.letter.count()) === 0) {

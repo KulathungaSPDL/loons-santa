@@ -18,11 +18,15 @@ const WheelGame = lazy(() => import('@/features/games/WheelGame'));
 const DailyRoundGame = lazy(() => import('@/features/games/DailyRoundGame'));
 const MemoryGame = lazy(() => import('@/features/games/MemoryGame'));
 const RacingGame = lazy(() => import('@/features/games/RacingGame'));
+const LiveHub = lazy(() => import('@/features/games/live/LiveHub'));
+const LiveRoomPage = lazy(() => import('@/features/games/live/LiveRoomPage'));
 const LeaderboardPage = lazy(() => import('@/features/leaderboard/LeaderboardPage'));
 const AwardsPage = lazy(() => import('@/features/awards/AwardsPage'));
 const GiftShopPage = lazy(() => import('@/features/shop/GiftShopPage'));
 const PhotoStudioPage = lazy(() => import('@/features/photo/PhotoStudioPage'));
 const AdminOverview = lazy(() => import('@/features/admin/AdminOverview'));
+const SecretSantaAdmin = lazy(() => import('@/features/admin/SecretSantaAdmin'));
+const EmployeesAdmin = lazy(() => import('@/features/admin/EmployeesAdmin'));
 const NotFoundPage = lazy(() => import('@/features/errors/NotFoundPage'));
 
 const s = (node: ReactNode) => <Suspense fallback={<RouteFallback />}>{node}</Suspense>;
@@ -43,6 +47,8 @@ export const router = createBrowserRouter([
       { path: 'games/code', element: s(<DailyRoundGame key="code" kind="code" title="Santa's Coding Challenge" description="Three “what does this print?” riddles a day. 30 Santa points for every right answer." tint="#21524A" reason="Coding Challenge" />) },
       { path: 'games/memory', element: s(<MemoryGame />) },
       { path: 'games/racing', element: s(<RacingGame />) },
+      { path: 'games/live', element: s(<LiveHub />) },
+      { path: 'games/live/:code', element: s(<LiveRoomPage />) },
       { path: 'wish-wall', element: s(<WishWallPage />) },
       { path: 'christmas-tree', element: s(<TreePage />) },
       { path: 'photo-studio', element: s(<PhotoStudioPage />) },
@@ -55,7 +61,11 @@ export const router = createBrowserRouter([
   {
     path: '/admin',
     element: <RequireAuth minRole="ADMIN">{s(<AdminLayout />)}</RequireAuth>,
-    children: [{ index: true, element: s(<AdminOverview />) }],
+    children: [
+      { index: true, element: s(<AdminOverview />) },
+      { path: 'secret-santa', element: s(<SecretSantaAdmin />) },
+      { path: 'employees', element: s(<EmployeesAdmin />) },
+    ],
   },
   { path: '*', element: s(<NotFoundPage />) },
 ]);

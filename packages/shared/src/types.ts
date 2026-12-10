@@ -14,8 +14,8 @@ export interface Me {
   createdAt: string;
 }
 
-/** What other employees (and admins) see about someone. */
-export type UserSummary = Omit<Me, 'bio'> & { lastLoginAt: string | null };
+/** What admins see about a team member. */
+export type UserSummary = Omit<Me, 'bio'> & { lastLoginAt: string | null; phone: string; address: string; isActive: boolean };
 
 export interface AuthResponse {
   accessToken: string;

@@ -8,6 +8,7 @@
     "dev": "tsx watch --conditions=development src/index.ts",
     "build": "prisma generate && tsc -p tsconfig.build.json",
     "start": "node dist/index.js",
+    "start:prod": "prisma migrate deploy && node dist/index.js",
     "typecheck": "prisma generate && tsc -p tsconfig.json --noEmit",
     "db:migrate": "prisma migrate dev",
     "db:seed": "prisma db seed",
@@ -28,6 +29,7 @@
     "express-rate-limit": "^8.7.5",
     "helmet": "^9.0.0",
     "jose": "^6.3.1",
+    "socket.io": "^4.8.4",
     "zod": "^4.6.7"
   },
   "devDependencies": {

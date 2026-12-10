@@ -1,0 +1,25 @@
+# Netlify hosts the website (client). The API + live games server runs on Render (see render.yaml).
+# If Render gives your backend a different address, change it in the TWO places marked ★ below.
+
+[build]
+  base = "."
+  command = "npm run build --workspace @loons-santa/shared && npm run build --workspace client"
+  publish = "client/dist"
+
+[build.environment]
+  NODE_VERSION = "24"
+  # ★ Live games connect straight to the backend (Netlify's proxy can't carry WebSockets).
+  VITE_LIVE_URL = "https://loons-santa-api.onrender.com"
+
+# ★ API calls go through Netlify to the backend, so the login cookie stays on your site's address.
+[[redirects]]
+  from = "/api/*"
+  to = "https://loons-santa-api.onrender.com/api/:splat"
+  status = 200
+  force = true
+
+# Single-page app: every other route (/village, /admin, …) serves index.html.
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200
