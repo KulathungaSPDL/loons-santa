@@ -32,6 +32,24 @@ export default function GamesPage() {
       tint="#5B3FA0"
       aside={<Box sx={{ width: 90, display: { xs: 'none', md: 'block' } }}><Penguin size={999} width="100%" /></Box>}
     >
+      {/* Live multiplayer banner */}
+      <motion.div {...rise(0.02)}>
+        <ButtonBase component={RouterLink} to="live"
+          sx={{ position: 'relative', overflow: 'hidden', display: 'flex', flexDirection: { xs: 'column', md: 'row' }, alignItems: { md: 'center' }, gap: { xs: 2, md: 4 }, width: '100%', textAlign: 'left', mb: 3, p: { xs: 3, md: 4 }, borderRadius: '28px', background: 'linear-gradient(120deg, #B93643 0%, #5B3FA0 55%, #2B4C7E 100%)', border: '1px solid rgba(255,255,255,.18)', boxShadow: '0 30px 70px -30px rgba(185,54,67,.9)', transition: 'transform .35s cubic-bezier(.22,1,.36,1)', '&:hover': { transform: 'translateY(-4px)' }, '&:hover .go': { transform: 'translateX(6px)' } }}>
+          <Box aria-hidden sx={{ position: 'absolute', inset: 0, background: 'radial-gradient(40% 80% at 90% 20%, rgba(255,255,255,.25), transparent 70%)' }} />
+          <Box sx={{ position: 'relative', flex: 1 }}>
+            <Box sx={{ display: 'inline-flex', alignItems: 'center', gap: 1, px: 1.25, py: 0.4, borderRadius: 999, background: 'rgba(0,0,0,.25)' }}>
+              <Box className="ls-glow" sx={{ width: 8, height: 8, borderRadius: '50%', background: '#FF4D5E', boxShadow: '0 0 10px #FF4D5E' }} />
+              <Typography sx={{ fontFamily: fonts.ui, fontSize: 11, fontWeight: 800, letterSpacing: '.2em', color: '#fff' }}>LIVE · MULTIPLAYER</Typography>
+            </Box>
+            <Typography sx={{ mt: 1.5, fontFamily: fonts.display, fontWeight: 700, fontSize: { xs: 32, md: 44 }, lineHeight: 1.02, color: '#fff' }}>Play together, live</Typography>
+            <Typography sx={{ mt: 1, fontSize: 15.5, color: 'rgba(255,255,255,.85)', maxWidth: 560 }}>Christmas Trivia Live and Reindeer Tug of War: the whole team at once, solo or team vs team, with live reactions.</Typography>
+          </Box>
+          <Box sx={{ position: 'relative', display: 'flex', gap: 1, fontSize: 44 }}>🧠🦌🧝</Box>
+          <Box className="go" sx={{ position: 'relative', display: 'flex', alignItems: 'center', gap: 1, px: 3, height: 52, borderRadius: 999, background: colors.goldSoft, color: colors.night, fontFamily: fonts.ui, fontWeight: 800, transition: 'transform .3s' }}>Play live <ArrowRight size={18} /></Box>
+        </ButtonBase>
+      </motion.div>
+
       <Box sx={{ display: 'grid', gridTemplateColumns: { xs: 'minmax(0,1fr)', sm: 'repeat(2, minmax(0,1fr))', lg: 'repeat(3, minmax(0,1fr))' }, gap: 2.5 }}>
         {games.map((g, i) => (
           <motion.div key={g.to} {...rise(0.05 + i * 0.06)}>

@@ -20,7 +20,8 @@ export function useBuildingBadges(): Partial<Record<BuildingId, Badge>> {
   if (!a) return {};
   const badges: Partial<Record<BuildingId, Badge>> = {};
   const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
-  if (a.unreadLetters) badges['santa-room'] = { count: a.unreadLetters, label: plural(a.unreadLetters, 'new letter', 'new letters') };
+  if (a.missionReady) badges['santa-room'] = { count: 1 + a.unreadLetters, label: 'Your Secret Santa mission is ready!' };
+  else if (a.unreadLetters) badges['santa-room'] = { count: a.unreadLetters, label: plural(a.unreadLetters, 'new letter', 'new letters') };
   const games = Number(a.spinReady) + Number(a.quizReady) + Number(a.codeReady);
   if (games) badges.games = { count: games, label: a.spinReady ? 'Daily spin ready' : a.quizReady ? 'Daily quiz ready' : 'Code riddles ready' };
   if (a.wishesToday) badges['wish-wall'] = { count: a.wishesToday, label: plural(a.wishesToday, 'wish today', 'wishes today') };

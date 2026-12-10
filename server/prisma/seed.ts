@@ -120,6 +120,38 @@ async function seedStarterContent() {
     }
   }
 
+  if ((await prisma.secretSantaEvent.count()) === 0) {
+    const event = await prisma.secretSantaEvent.create({
+      data: { name: 'Loons Secret Santa 2026', budget: 'LKR 5,000', exchangeDate: new Date(new Date().getFullYear(), 11, 23, 15, 0, 0), createdById: id('admin') },
+    });
+    const wishes: Record<string, string> = {
+      ivy: 'Anything for my desk plants 🌱, nice notebooks, dark chocolate.',
+      rudy: 'Board games, coffee beans, funny socks. No candles please!',
+      snow: 'Puzzles, tea, anything with cats on it.',
+      elf: 'Christmas sweaters, karaoke mic, sweets.',
+    };
+    for (const who of ['santa', 'admin', 'elf', 'explorer', 'ivy', 'rudy', 'snow']) {
+      await prisma.secretSantaParticipant.create({ data: { eventId: event.id, userId: id(who), wishes: wishes[who] ?? '' } });
+    }
+  }
+
+  // Demo delivery details (fictional). Only fills blanks, so real entries are never overwritten.
+  const demoDelivery: Record<string, [string, string]> = {
+    santa: ['North Pole Office, 1 Reindeer Lane, Colombo 03', '+94 77 000 0001'],
+    admin: ['No. 24, Holly Gardens, Colombo 05', '+94 77 000 0002'],
+    elf: ['No. 7, Jingle Mews, Nugegoda', '+94 77 000 0003'],
+    explorer: ['No. 12, Snowflake Avenue, Rajagiriya', '+94 77 000 0004'],
+    ivy: ['No. 45, Evergreen Road, Dehiwala', '+94 77 000 0005'],
+    rudy: ['No. 3, Candy Cane Close, Battaramulla', '+94 77 000 0006'],
+    snow: ['No. 18, Frost Street, Kandy', '+94 77 000 0007'],
+  };
+  for (const [who, [address, phone]] of Object.entries(demoDelivery)) {
+    await prisma.secretSantaParticipant.updateMany({ where: { userId: id(who), address: '' }, data: { address } });
+    await prisma.secretSantaParticipant.updateMany({ where: { userId: id(who), phone: '' }, data: { phone } });
+    await prisma.user.updateMany({ where: { id: id(who), address: '' }, data: { address } });
+    await prisma.user.updateMany({ where: { id: id(who), phone: '' }, data: { phone } });
+  }
+
   if ((await prisma.letter.count()) === 0) {
     const letters = [
       ['ivy', 'explorer', 'GOLD', true, 'You always make stand-ups feel lighter. Thank you for being such a kind teammate this year. Merry Christmas! 🎄'],

@@ -1,4 +1,4 @@
-import { Outlet, Link as RouterLink } from 'react-router-dom';
+import { Outlet, Link as RouterLink, useLocation } from 'react-router-dom';
 import { Box, Button, IconButton, Tooltip, Typography } from '@mui/material';
 import { Award, BarChart3, CalendarClock, ExternalLink, Gamepad2, Gift, HelpCircle, LayoutDashboard, LogOut, Mail, MessageSquareHeart, Shield, TreePine, Users, type LucideIcon } from 'lucide-react';
 import { ROLE_LABELS } from '@loons-santa/shared';
@@ -9,12 +9,12 @@ import { useAuth } from '@/features/authentication/AuthProvider';
 import { isLight } from '@/utils/color';
 import { colors, fonts } from '@/theme/tokens';
 
-interface NavItem { label: string; icon: LucideIcon; href?: string; active?: boolean }
+interface NavItem { label: string; icon: LucideIcon; href?: string }
 const NAV: { group: string; items: NavItem[] }[] = [
-  { group: '', items: [{ label: 'Overview', icon: LayoutDashboard, href: '/admin', active: true }] },
-  { group: 'People', items: [{ label: 'Employees', icon: Users, href: '/admin#employees' }, { label: 'Roles & access', icon: Shield }] },
+  { group: '', items: [{ label: 'Overview', icon: LayoutDashboard, href: '/admin' }] },
+  { group: 'People', items: [{ label: 'Employees', icon: Users, href: '/admin/employees' }, { label: 'Roles & access', icon: Shield }] },
   { group: 'Moderation', items: [{ label: 'Secret messages', icon: Mail }, { label: 'Wish Wall', icon: MessageSquareHeart }, { label: 'Christmas Tree', icon: TreePine }] },
-  { group: 'Engagement', items: [{ label: 'Games & quiz', icon: Gamepad2 }, { label: 'Quiz questions', icon: HelpCircle }, { label: 'Awards & voting', icon: Award }, { label: 'Rewards', icon: Gift }, { label: 'Events', icon: CalendarClock }] },
+  { group: 'Engagement', items: [{ label: 'Secret Santa', icon: Gift, href: '/admin/secret-santa' }, { label: 'Games & quiz', icon: Gamepad2 }, { label: 'Quiz questions', icon: HelpCircle }, { label: 'Awards & voting', icon: Award }, { label: 'Rewards', icon: Gift }, { label: 'Events', icon: CalendarClock }] },
   { group: 'Insights', items: [{ label: 'Reports', icon: BarChart3 }] },
 ];
 
@@ -76,25 +76,27 @@ export default function AdminLayout() {
 }
 
 function SideLink({ item }: { item: NavItem }) {
+  const { pathname } = useLocation();
+  const active = !!item.href && !item.href.includes('#') && pathname === item.href;
   const Icon = item.icon;
   const enabled = !!item.href;
   return (
     <Box
-      component={enabled ? 'a' : 'div'}
-      href={item.href}
-      aria-current={item.active ? 'page' : undefined}
+      component={enabled ? RouterLink : 'div'}
+      to={item.href}
+      aria-current={active ? 'page' : undefined}
       aria-disabled={!enabled || undefined}
       sx={{
         position: 'relative', display: 'flex', alignItems: 'center', gap: 1.25, px: 1.5, height: 38, borderRadius: '10px', textDecoration: 'none',
         fontFamily: fonts.ui, fontSize: 13.5, fontWeight: 500, transition: 'background .2s, color .2s',
-        color: item.active ? colors.white : enabled ? 'rgba(245,235,214,.78)' : 'rgba(245,235,214,.4)',
-        background: item.active ? 'linear-gradient(90deg, rgba(216,174,97,.18), rgba(216,174,97,.04))' : 'transparent',
+        color: active ? colors.white : enabled ? 'rgba(245,235,214,.78)' : 'rgba(245,235,214,.4)',
+        background: active ? 'linear-gradient(90deg, rgba(216,174,97,.18), rgba(216,174,97,.04))' : 'transparent',
         cursor: enabled ? 'pointer' : 'default',
-        ...(enabled && { '&:hover': { background: item.active ? undefined : 'rgba(245,235,214,.05)', color: colors.white } }),
-        '&::before': item.active ? { content: '""', position: 'absolute', left: -8, top: 9, bottom: 9, width: 3, borderRadius: 3, background: colors.gold } : undefined,
+        ...(enabled && { '&:hover': { background: active ? undefined : 'rgba(245,235,214,.05)', color: colors.white } }),
+        '&::before': active ? { content: '""', position: 'absolute', left: -8, top: 9, bottom: 9, width: 3, borderRadius: 3, background: colors.gold } : undefined,
       }}
     >
-      <Icon size={17} strokeWidth={1.75} color={item.active ? colors.gold : 'currentColor'} />
+      <Icon size={17} strokeWidth={1.75} color={active ? colors.gold : 'currentColor'} />
       <Box component="span" sx={{ flex: 1 }}>{item.label}</Box>
       {!enabled && <Box component="span" sx={{ fontSize: 10, fontWeight: 600, letterSpacing: '.06em', px: 0.75, py: 0.2, borderRadius: 999, color: 'rgba(245,235,214,.45)', border: '1px solid rgba(245,235,214,.12)' }}>SOON</Box>}
     </Box>

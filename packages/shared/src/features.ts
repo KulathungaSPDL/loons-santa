@@ -154,6 +154,58 @@ export interface RewardView {
 }
 export interface ShopState { rewards: RewardView[]; balance: number; claims: { id: string; title: string; status: string; createdAt: string }[] }
 
+// ——— Secret Santa gift exchange ———
+export type ExchangeStatus = 'DRAFT' | 'DRAWN' | 'REVEALED';
+
+export const CreateExchangeSchema = z.object({
+  name: text(3, 80, 'the name'),
+  budget: z.string().trim().max(40).default(''),
+  exchangeDate: z.iso.date().nullable().default(null),
+});
+export type CreateExchangeInput = z.infer<typeof CreateExchangeSchema>;
+export const SetParticipantsSchema = z.object({ userIds: z.array(z.string().min(1)).max(500) });
+export const WishesSchema = z.object({ wishes: z.string().trim().max(400, 'Keep your wishes under 400 characters') });
+
+const phone = z.string().trim().max(30).regex(/^[+()\d\s-]*$/, 'Use digits, spaces, +, - or brackets only');
+/** Participant details: any subset can be sent. Address and phone are shown only to your Secret Santa. */
+export const ParticipantDetailsSchema = z.object({
+  wishes: z.string().trim().max(400, 'Keep your wishes under 400 characters'),
+  address: z.string().trim().max(300, 'Keep the address under 300 characters'),
+  phone,
+}).partial();
+export type ParticipantDetailsInput = z.infer<typeof ParticipantDetailsSchema>;
+/** Admins can fill in or correct delivery details for a participant. */
+export const AdminDeliverySchema = z.object({ address: z.string().trim().max(300), phone });
+
+export interface ExchangeSummary {
+  id: string;
+  name: string;
+  budget: string;
+  exchangeDate: string | null;
+  status: ExchangeStatus;
+  participantCount: number;
+  openedCount: number;
+}
+
+/** Admin view: who is in, who has opened their mission. Never includes the pairs. */
+export interface ExchangeAdminView extends ExchangeSummary {
+  participants: (PersonSummary & { opened: boolean; hasWishes: boolean; address: string; phone: string })[];
+}
+
+/** What a participant sees. `giftee` appears only after they open their mission; `mySanta` only once revealed. */
+export interface MyExchange {
+  exchange: ExchangeSummary | null;
+  participating: boolean;
+  participants: PersonSummary[];
+  myWishes: string;
+  myAddress: string;
+  myPhone: string;
+  opened: boolean;
+  /** Your giftee, including where to deliver the gift. */
+  giftee: (PersonSummary & { wishes: string; bio: string; address: string; phone: string }) | null;
+  mySanta: PersonSummary | null;
+}
+
 // ——— Village activity badges ———
 export interface VillageActivity {
   unreadLetters: number;
@@ -163,4 +215,6 @@ export interface VillageActivity {
   wishesToday: number;
   ornamentsToday: number;
   awardsToVote: number;
+  /** A drawn gift exchange is waiting for you to open your mission. */
+  missionReady: boolean;
 }
