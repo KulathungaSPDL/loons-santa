@@ -1,6 +1,7 @@
 import { useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
+import { RoundedBox } from '@/features/village/scene/shapes';
 import { glowTex, sparkleTex } from './textures';
 
 // ——— Materials (shared) ———
@@ -48,7 +49,7 @@ function Santa({ waveRef }: { waveRef: React.RefObject<THREE.Group | null> }) {
       {/* body + fur trim + belt */}
       <mesh material={suit} position={[0, 0.42, 0]} scale={[0.46, 0.52, 0.48]}><sphereGeometry args={[1, 24, 18]} /></mesh>
       <mesh material={black} position={[0, 0.3, 0]} rotation={[Math.PI / 2, 0, 0]}><torusGeometry args={[0.44, 0.06, 10, 32]} /></mesh>
-      <mesh material={gold} position={[0.44, 0.3, 0]}><boxGeometry args={[0.06, 0.14, 0.16]} /></mesh>
+      <mesh material={gold} position={[0.44, 0.3, 0]}><RoundedBox args={[0.06, 0.14, 0.16]} /></mesh>
       <mesh material={fur} position={[0.38, 0.55, 0]} scale={[0.1, 0.38, 0.08]}><sphereGeometry args={[1, 12, 10]} /></mesh>
       {/* head */}
       <mesh material={skin} position={[0.05, 1.0, 0]}><sphereGeometry args={[0.21, 24, 18]} /></mesh>
@@ -188,7 +189,7 @@ export function SantaSleigh({ center = [6, 0, -22] as [number, number, number], 
               {[-0.8, 0, 0.7].map((x) => <mesh key={x} material={gold} position={[x, 0.03, 0]}><cylinderGeometry args={[0.035, 0.035, 0.36, 8]} /></mesh>)}
             </group>
           ))}
-          <mesh material={velvet} position={[-0.45, 0.82, 0]}><boxGeometry args={[0.9, 0.16, 1.2]} /></mesh>
+          <mesh material={velvet} position={[-0.45, 0.82, 0]}><RoundedBox args={[0.9, 0.16, 1.2]} /></mesh>
           {/* sack of presents */}
           <mesh material={sackMat} position={[-0.85, 1.25, 0.05]} scale={[0.42, 0.55, 0.5]}><sphereGeometry args={[1, 20, 16]} /></mesh>
           <Present position={[-0.75, 1.62, -0.35]} color="#1F7A5C" ribbon="#F2D27A" size={0.32} rot={0.4} />
@@ -198,7 +199,7 @@ export function SantaSleigh({ center = [6, 0, -22] as [number, number, number], 
           {/* lantern on the front scroll, lighting the snow below as the sleigh passes */}
           <group position={[1.45, 1.35, 0]}>
             <mesh material={gold} position={[0, -0.25, 0]}><cylinderGeometry args={[0.02, 0.02, 0.5, 6]} /></mesh>
-            <mesh><boxGeometry args={[0.18, 0.24, 0.18]} /><meshBasicMaterial color={new THREE.Color('#FFD27A').multiplyScalar(4)} toneMapped={false} /></mesh>
+            <mesh><RoundedBox args={[0.18, 0.24, 0.18]} /><meshBasicMaterial color={new THREE.Color('#FFD27A').multiplyScalar(4)} toneMapped={false} /></mesh>
             <sprite scale={[1.6, 1.6, 1]}><spriteMaterial map={glowTex()} color="#FFC060" transparent opacity={0.9} depthWrite={false} blending={THREE.AdditiveBlending} /></sprite>
             <pointLight color="#FFC070" intensity={40} distance={22} decay={1.6} />
           </group>
@@ -220,9 +221,9 @@ export function SantaSleigh({ center = [6, 0, -22] as [number, number, number], 
 function Present({ position, color, ribbon, size, rot }: { position: [number, number, number]; color: string; ribbon: string; size: number; rot: number }) {
   return (
     <group position={position} rotation={[0.1, rot, 0.15]}>
-      <mesh><boxGeometry args={[size, size, size]} /><meshStandardMaterial color={color} roughness={0.5} /></mesh>
-      <mesh><boxGeometry args={[size * 1.02, size * 1.02, size * 0.2]} /><meshStandardMaterial color={ribbon} metalness={0.4} roughness={0.4} /></mesh>
-      <mesh><boxGeometry args={[size * 0.2, size * 1.02, size * 1.02]} /><meshStandardMaterial color={ribbon} metalness={0.4} roughness={0.4} /></mesh>
+      <mesh><RoundedBox args={[size, size, size]} /><meshStandardMaterial color={color} roughness={0.5} /></mesh>
+      <mesh><RoundedBox args={[size * 1.02, size * 1.02, size * 0.2]} /><meshStandardMaterial color={ribbon} metalness={0.4} roughness={0.4} /></mesh>
+      <mesh><RoundedBox args={[size * 0.2, size * 1.02, size * 1.02]} /><meshStandardMaterial color={ribbon} metalness={0.4} roughness={0.4} /></mesh>
     </group>
   );
 }

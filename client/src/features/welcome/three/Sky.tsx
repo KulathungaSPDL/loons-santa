@@ -2,6 +2,7 @@ import { useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { glowTex } from './textures';
+import { ridgeGeometry } from '@/features/village/scene/shapes';
 
 /** Night sky dome: deep navy overhead, violet-blue glow at the horizon. */
 export function SkyDome() {
@@ -168,36 +169,14 @@ export function Aurora() {
   );
 }
 
-/** Distant mountain range with snow caps (two depth layers). */
+/** Two snow-capped mountain ranges around the valley, low enough to stay under the moon. */
 export function Mountains() {
-  const layers = useMemo(() => {
-    const build = (z: number, height: number, seed: number, color: string, snow: string) => {
-      const peaks: { x: number; h: number; w: number }[] = [];
-      let s = seed;
-      const rnd = () => ((s = (s * 16807) % 2147483647) / 2147483647);
-      for (let x = -260; x <= 260; x += 26 + rnd() * 22) peaks.push({ x, h: height * (0.55 + rnd() * 0.6), w: 34 + rnd() * 30 });
-      return { z, peaks, color, snow };
-    };
-    return [build(-230, 70, 11, '#1B2850', '#C9D6EE'), build(-170, 46, 29, '#24345F', '#DCE6F6')];
-  }, []);
+  const ranges = useMemo(() => [ridgeGeometry(132, 40, 1.3, '#22305A', '#C3D1EC'), ridgeGeometry(148, 52, 2.6, '#1A264C', '#A9BAE0')], []);
   return (
-    <>
-      {layers.map((l, li) => (
-        <group key={li} position={[0, -6, l.z]}>
-          {l.peaks.map((p, i) => (
-            <group key={i} position={[p.x, 0, (i % 3) * 6]}>
-              <mesh position={[0, p.h / 2, 0]}>
-                <coneGeometry args={[p.w, p.h, 5, 1]} />
-                <meshStandardMaterial color={l.color} flatShading roughness={1} />
-              </mesh>
-              <mesh position={[0, p.h * 0.83, 0]}>
-                <coneGeometry args={[p.w * 0.36, p.h * 0.34, 5, 1]} />
-                <meshStandardMaterial color={l.snow} flatShading roughness={1} />
-              </mesh>
-            </group>
-          ))}
-        </group>
+    <group position={[6, 0, -30]}>
+      {ranges.map((g, i) => (
+        <mesh key={i} geometry={g}><meshStandardMaterial vertexColors side={THREE.DoubleSide} roughness={1} /></mesh>
       ))}
-    </>
+    </group>
   );
 }

@@ -15,8 +15,18 @@ import { useLiveRoom, type FloatingReaction } from './useLiveRoom';
 import { TriviaView } from './TriviaView';
 import { TugView } from './TugView';
 import { SnowRules, SnowView } from './SnowView';
+import { QuestRules, QuestView } from './QuestView';
+import { ImposterRules, ImposterView } from './ImposterView';
+import { SaboteurView } from './SaboteurView';
+import { SabRules } from './saboteur/Meeting';
+import { LiveOffline } from './LiveOffline';
+import { LIVE_GAMES_ENABLED } from '@/services/realtime';
 
-export default function LiveRoomPage() {
+export default function LiveRoomRoute() {
+  return LIVE_GAMES_ENABLED ? <LiveRoomPage /> : <LiveOffline />;
+}
+
+function LiveRoomPage() {
   const { code = '' } = useParams();
   const room = useLiveRoom(code.toUpperCase());
   const { state, error, closed } = room;
@@ -33,7 +43,7 @@ export default function LiveRoomPage() {
   const run = (event: string, extra?: object, done?: string) => room.act(event, extra).then(() => done && toast({ tone: 'success', title: done })).catch((e) => toast({ tone: 'error', title: e.message }));
 
   return (
-    <Box component="main" sx={{ position: 'relative', minHeight: '100svh', overflow: 'hidden', background: `radial-gradient(70% 50% at 50% 0%, ${state?.game === 'tug' ? '#C46A2F55' : state?.game === 'snow' ? '#3A7BC855' : '#5B3FA055'}, transparent 70%), linear-gradient(180deg, ${colors.nightDeep}, ${colors.night} 60%, #0F1F33)` }}>
+    <Box component="main" sx={{ position: 'relative', minHeight: '100svh', overflow: 'hidden', background: `radial-gradient(70% 50% at 50% 0%, ${state?.game === 'tug' ? '#C46A2F55' : state?.game === 'snow' ? '#3A7BC855' : state?.game === 'quest' ? '#7C3AED66' : state?.game === 'imposter' ? '#B9364366' : state?.game === 'saboteur' ? '#8E253266' : '#5B3FA055'}, transparent 70%), linear-gradient(180deg, ${colors.nightDeep}, ${colors.night} 60%, #0F1F33)` }}>
       <Snowfall density={0.25} zIndex={0} />
       <Reactions items={room.reactions} />
       <Box sx={{ position: 'relative', zIndex: 1, maxWidth: 1240, mx: 'auto', px: { xs: 1.5, md: 4 }, pt: { xs: 10, md: 12 }, pb: { xs: 22, md: 14 } }}>
@@ -43,7 +53,7 @@ export default function LiveRoomPage() {
           {state && <Typography sx={{ fontFamily: fonts.ui, fontSize: 13, color: 'rgba(245,235,214,.6)' }}>{state.players.filter((p) => p.connected).length} playing</Typography>}
           <Box sx={{ ml: 'auto', display: 'flex', gap: 1 }}>
             {isHost && state && !state.invited && <Button size="small" variant="ghost" startIcon={<BellRing size={15} />} onClick={() => run('live:invite', undefined, 'Everyone has been invited!')} sx={{ minHeight: 38 }}>Invite everyone</Button>}
-            {isHost && state && state.phase !== 'lobby' && state.phase !== 'final' && <Button size="small" variant="ghost" onClick={() => run('live:skip')} sx={{ minHeight: 38 }}>Skip ahead</Button>}
+            {isHost && state && state.phase !== 'lobby' && state.phase !== 'final' && (state.game !== 'quest' || state.phase === 'playing') && <Button size="small" variant="ghost" onClick={() => { if (state.game !== 'quest' || window.confirm('End the quest now for every team?')) run('live:skip'); }} sx={{ minHeight: 38 }}>{state.game === 'quest' ? 'End quest' : 'Skip ahead'}</Button>}
             {isHost ? (
               <Tooltip title="Close the room for everyone"><Button size="small" variant="ghost" startIcon={<X size={15} />} onClick={() => run('live:end').then(() => navigate('/village/games/live'))} sx={{ minHeight: 38 }}>Close room</Button></Tooltip>
             ) : (
@@ -62,6 +72,12 @@ export default function LiveRoomPage() {
           <Box sx={{ display: 'grid', placeItems: 'center', py: 14 }}><CircularProgress /></Box>
         ) : state.phase === 'lobby' ? (
           <Lobby state={state} meId={me.id} isHost={isHost} onTeam={(team) => run('live:team', { team })} onShuffle={() => run('live:shuffle')} onStart={() => run('live:start')} onBots={(count) => run('live:bots', { count })} onRemoveBots={() => run('live:removeBots')} />
+        ) : state.game === 'saboteur' ? (
+          <SaboteurView state={state} me={room.sabMe} meId={me.id} isHost={isHost} act={room.act} onAgain={() => run('live:again')} />
+        ) : state.game === 'imposter' ? (
+          <ImposterView state={state} secret={room.secret} meId={me.id} isHost={isHost} act={room.act} onAgain={() => run('live:again')} />
+        ) : state.game === 'quest' ? (
+          <QuestView state={state} board={room.board} meId={me.id} isHost={isHost} act={room.act} onAgain={() => run('live:again')} />
         ) : state.game === 'snow' ? (
           <SnowView state={state} meId={me.id} isHost={isHost} onAgain={() => run('live:again')} />
         ) : state.game === 'trivia' ? (
@@ -71,7 +87,7 @@ export default function LiveRoomPage() {
         )}
       </Box>
 
-      {state && !closed && <ReactionBar onReact={room.react} hideOnPhones={state.game === 'snow' && (state.phase === 'playing' || state.phase === 'countdown')} />}
+      {state && !closed && <ReactionBar onReact={room.react} hideOnPhones={(state.game === 'snow' && (state.phase === 'playing' || state.phase === 'countdown')) || (state.game === 'saboteur' && (state.phase === 'play' || state.phase === 'roles'))} />}
     </Box>
   );
 }
@@ -92,14 +108,14 @@ function CodeBadge({ code }: { code: string }) {
 // ——— Lobby ———
 
 function Lobby({ state, meId, isHost, onTeam, onShuffle, onStart, onBots, onRemoveBots }: { state: LiveState; meId: string; isHost: boolean; onTeam: (t: number) => void; onShuffle: () => void; onStart: () => void; onBots: (count: number) => void; onRemoveBots: () => void }) {
-  const title = state.game === 'trivia' ? 'Christmas Trivia Live' : state.game === 'snow' ? 'Snowball Showdown' : 'Reindeer Tug of War';
+  const title = state.game === 'trivia' ? 'Christmas Trivia Live' : state.game === 'snow' ? 'Snowball Showdown' : state.game === 'quest' ? 'Aurora Vault Quest' : state.game === 'imposter' ? 'Imposter Elf' : state.game === 'saboteur' ? 'Workshop Saboteur' : 'Reindeer Tug of War';
   const players = state.players.filter((p) => p.connected);
   const botCount = players.filter((p) => p.bot).length;
   const humans = players.length - botCount;
   return (
     <Box>
       <Box sx={{ textAlign: 'center', mb: { xs: 3, md: 4 } }}>
-        <Typography sx={{ fontFamily: fonts.ui, fontSize: 11, letterSpacing: '.28em', color: colors.gold }}>{state.mode === 'teams' ? 'TEAM GAME' : 'EVERYONE FOR THEMSELVES'}</Typography>
+        <Typography sx={{ fontFamily: fonts.ui, fontSize: 11, letterSpacing: '.28em', color: colors.gold }}>{state.game === 'saboteur' ? 'SOCIAL DEDUCTION · 4+ PLAYERS' : state.game === 'imposter' ? 'SOCIAL DEDUCTION · 3+ PLAYERS' : state.mode === 'teams' ? 'TEAM GAME' : 'EVERYONE FOR THEMSELVES'}</Typography>
         <Typography sx={{ fontFamily: fonts.display, fontWeight: 700, fontSize: { xs: 36, md: 54 }, color: colors.white, lineHeight: 1.05 }}>{title}</Typography>
         <Box sx={{ mt: 2, display: 'inline-flex', flexDirection: 'column', alignItems: 'center', px: 4, py: 2, borderRadius: '24px', background: 'rgba(6,12,30,.55)', border: '1px solid rgba(216,174,97,.35)' }}>
           <Typography sx={{ fontSize: 13, color: 'rgba(245,235,214,.7)' }}>Join at <b>Games → Play live</b> with code</Typography>
@@ -139,6 +155,9 @@ function Lobby({ state, meId, isHost, onTeam, onShuffle, onStart, onBots, onRemo
       )}
 
       {state.game === 'snow' && <SnowRules />}
+      {state.game === 'quest' && <QuestRules />}
+      {state.game === 'imposter' && <ImposterRules />}
+      {state.game === 'saboteur' && <SabRules />}
 
       <Box sx={{ textAlign: 'center', mt: 4 }}>
         {isHost ? (

@@ -15,6 +15,17 @@ interface Props { kind: 'quiz' | 'code'; title: string; description: string; tin
 
 const LETTERS = ['A', 'B', 'C', 'D'];
 
+/** Language chip for the Coding Challenge, coloured like each language's logo. */
+const LANG_COLORS: Record<string, string> = { JavaScript: '#F7DF1E', 'Node.js': '#6CC24A', CSS: '#4C8DFF', TypeScript: '#4A90E2', SQL: '#E38C00', Python: '#FFD43B', Git: '#F05033', HTML: '#E34F26' };
+function LangBadge({ lang }: { lang: string }) {
+  const c = LANG_COLORS[lang] ?? colors.goldSoft;
+  return (
+    <Box component="span" sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.6, px: 1, py: 0.2, borderRadius: '6px', fontFamily: fonts.mono, fontSize: 11.5, fontWeight: 700, color: c, background: `${c}1A`, border: `1px solid ${c}55` }}>
+      <Box component="span" sx={{ width: 7, height: 7, borderRadius: '2px', background: c }} />{lang}
+    </Box>
+  );
+}
+
 /** A once-a-day round of multiple-choice questions, graded by the server. */
 export default function DailyRoundGame({ kind, title, description, tint, reason }: Props) {
   const queryClient = useQueryClient();
@@ -77,21 +88,24 @@ export default function DailyRoundGame({ kind, title, description, tint, reason 
           <AnimatePresence mode="wait">
             <motion.div key={index} initial={{ opacity: 0, x: 40 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -40 }} transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}>
               <Box sx={{ ...surface, p: { xs: 2.5, md: 4 } }}>
-                <Typography sx={{ fontFamily: fonts.ui, fontSize: 12, fontWeight: 600, color: colors.gold }}>Question {index + 1} of {data.questions.length}</Typography>
+                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap' }}>
+                  <Typography sx={{ fontFamily: fonts.ui, fontSize: 12, fontWeight: 600, color: colors.gold }}>Question {index + 1} of {data.questions.length}</Typography>
+                  {isCode && data.questions[index].lang && <LangBadge lang={data.questions[index].lang!} />}
+                </Box>
                 {isCode ? (
-                  <Box component="pre" sx={{ mt: 1.5, mb: 0, p: 2.5, borderRadius: '14px', overflowX: 'auto', background: '#0A1020', border: '1px solid rgba(245,235,214,.08)', fontFamily: '"JetBrains Mono", "Cascadia Code", Consolas, monospace', fontSize: { xs: 13.5, md: 15 }, lineHeight: 1.6, color: '#CFE3FF' }}>
+                  <Box component="pre" sx={{ mt: 1.5, mb: 0, p: 2.5, borderRadius: '14px', overflowX: 'auto', background: '#0A1020', border: '1px solid rgba(245,235,214,.08)', fontFamily: fonts.mono, fontSize: { xs: 13.5, md: 15 }, lineHeight: 1.6, color: '#CFE3FF' }}>
                     {data.questions[index].question}
                   </Box>
                 ) : (
                   <Typography sx={{ mt: 1, fontFamily: fonts.display, fontWeight: 700, fontSize: { xs: 26, md: 32 }, lineHeight: 1.2, color: colors.white }}>{data.questions[index].question}</Typography>
                 )}
-                {isCode && <Typography sx={{ mt: 1.5, fontSize: 14, color: 'text.secondary' }}>What’s the output?</Typography>}
+                {isCode && <Typography sx={{ mt: 1.5, fontSize: 15, fontWeight: 600, color: colors.snow }}>{data.questions[index].ask ?? 'What’s the output?'}</Typography>}
                 <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr' }, gap: 1.5, mt: 3 }}>
                   {data.questions[index].options.map((o, i) => (
                     <ButtonBase key={i} onClick={() => choose(i)} disabled={picked !== null || submitting}
                       sx={{ justifyContent: 'flex-start', gap: 1.5, p: 1.75, borderRadius: '16px', textAlign: 'left', transition: 'all .2s', background: picked === i ? 'rgba(216,174,97,.2)' : 'rgba(245,235,214,.04)', border: `1px solid ${picked === i ? colors.gold : 'rgba(245,235,214,.1)'}`, '&:hover': { borderColor: 'rgba(216,174,97,.55)', background: 'rgba(216,174,97,.08)' } }}>
                       <Box sx={{ width: 32, height: 32, flexShrink: 0, borderRadius: '10px', display: 'grid', placeItems: 'center', fontFamily: fonts.ui, fontWeight: 700, fontSize: 13, color: picked === i ? colors.night : colors.goldSoft, background: picked === i ? colors.gold : 'rgba(216,174,97,.12)' }}>{LETTERS[i]}</Box>
-                      <Typography sx={{ fontFamily: isCode ? '"JetBrains Mono", Consolas, monospace' : fonts.body, fontSize: 15.5, fontWeight: 600, color: colors.snow }}>{o}</Typography>
+                      <Typography sx={{ fontFamily: isCode ? fonts.mono : fonts.body, fontSize: isCode ? 14.5 : 15.5, fontWeight: 600, color: colors.snow }}>{o}</Typography>
                     </ButtonBase>
                   ))}
                 </Box>
@@ -116,7 +130,7 @@ export default function DailyRoundGame({ kind, title, description, tint, reason 
                 <Box key={q.id} sx={{ ...surface, borderRadius: '16px', p: 2, display: 'flex', gap: 1.5 }}>
                   <Box sx={{ width: 28, height: 28, flexShrink: 0, borderRadius: '50%', display: 'grid', placeItems: 'center', background: right ? 'rgba(95,168,138,.2)' : 'rgba(185,54,67,.2)', color: right ? '#8FD9BC' : '#F2A9B1' }}>{right ? <Check size={16} /> : <X size={16} />}</Box>
                   <Box sx={{ minWidth: 0 }}>
-                    <Typography sx={{ fontSize: 14, fontFamily: isCode ? 'Consolas, monospace' : undefined, whiteSpace: 'pre-wrap', color: colors.snow }}>{q.question}</Typography>
+                    <Typography sx={{ fontSize: 14, fontFamily: isCode ? fonts.mono : undefined, whiteSpace: 'pre-wrap', color: colors.snow }}>{q.question}</Typography>
                     <Typography sx={{ mt: 0.5, fontSize: 13, color: 'text.secondary' }}>
                       Answer: <b style={{ color: '#8FD9BC' }}>{q.options[result.correct[i]]}</b>{!right && <> · you said <span style={{ color: '#F2A9B1' }}>{q.options[answers[i]]}</span></>}
                     </Typography>

@@ -94,7 +94,7 @@ function Village2D({ canSwitch, onSwitch, noWebGL }: { canSwitch: boolean; onSwi
         <Box sx={{ position: 'absolute', right: { xs: '6%', md: '22%' }, bottom: 6, width: { xs: 50, md: 70 } }}><Penguin size={999} width="100%" /></Box>
         <Box sx={{ position: 'absolute', bottom: 0, left: 0, right: 0, height: 26, background: '#E9EFF7', borderRadius: '50% 50% 0 0 / 100% 100% 0 0' }} />
         <Box sx={{ position: 'absolute', top: { xs: 84, md: 104 }, left: 0, right: 0, textAlign: 'center', px: 2 }}>
-          <Typography variant="overline" sx={{ color: colors.gold }}>The North Pole · Loons Lab</Typography>
+          <Typography variant="overline" sx={{ color: colors.gold }}>The North Pole · Loonslab</Typography>
           <Typography variant="h2" sx={{ color: colors.white }}>Christmas Village</Typography>
         </Box>
       </Box>

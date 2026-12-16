@@ -1,6 +1,6 @@
 # LOONS SANTA — Architecture & Delivery Plan
 
-> "Where Loons Meets Christmas Magic" — internal Christmas experience platform for Loons Lab.
+> "Where Loons Meets Christmas Magic" — internal Christmas experience platform for Loonslab.
 
 ## 1. Spec analysis (what matters most)
 

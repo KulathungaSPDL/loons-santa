@@ -5,7 +5,7 @@ import { colors, fonts } from '@/theme/tokens';
 
 export function BuildingLabel({ building, active, badge }: { building: Building; active: boolean; badge?: Badge }) {
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', width: 260, userSelect: 'none' }}>
+    <div style={{ position: 'relative', display: 'flex', flexDirection: 'column', alignItems: 'center', width: 260, userSelect: 'none' }}>
       <AnimatePresence>
         {active && (
           <motion.div
@@ -21,19 +21,21 @@ export function BuildingLabel({ building, active, badge }: { building: Building;
           </motion.div>
         )}
       </AnimatePresence>
+      <span style={{ position: 'absolute', top: '100%', left: '50%', width: 1, height: 'var(--stem, 0px)', background: 'linear-gradient(180deg, rgba(233,207,152,.75), rgba(233,207,152,0))' }} />
       <div
+        data-pill
         style={{
-          display: 'inline-flex', alignItems: 'center', gap: 8, padding: '6px 12px', borderRadius: 999,
-          background: active ? colors.gold : 'rgba(16,27,53,.78)', color: active ? colors.night : colors.white,
+          display: 'inline-flex', alignItems: 'center', gap: 8, padding: '7px 14px', borderRadius: 999,
+          background: active ? colors.gold : 'rgba(13,21,42,.82)', color: active ? colors.night : colors.white,
           border: `1px solid ${active ? colors.goldSoft : 'rgba(216,174,97,.3)'}`,
-          fontFamily: fonts.ui, fontWeight: 700, fontSize: 12.5, whiteSpace: 'nowrap',
+          fontFamily: fonts.ui, fontWeight: 600, fontSize: 12.5, letterSpacing: '.01em', whiteSpace: 'nowrap',
           boxShadow: active ? '0 8px 26px -6px rgba(216,174,97,.7)' : '0 6px 18px -8px rgba(0,0,0,.6)',
           transition: 'all .25s cubic-bezier(.22,1,.36,1)',
         }}
       >
         {building.name}
         {badge && (
-          <span title={badge.label} style={{ minWidth: 18, height: 18, padding: '0 5px', borderRadius: 999, background: colors.ruby, color: '#fff', fontSize: 10.5, display: 'inline-grid', placeItems: 'center', boxShadow: '0 0 12px rgba(185,54,67,.9)' }}>
+          <span title={badge.label} style={{ minWidth: 18, height: 18, padding: '0 5px', borderRadius: 999, background: colors.ruby, color: '#fff', fontSize: 10.5, display: 'inline-grid', placeItems: 'center', boxShadow: '0 2px 8px rgba(185,54,67,.5)' }}>
             {badge.count}
           </span>
         )}

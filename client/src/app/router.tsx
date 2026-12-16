@@ -44,7 +44,7 @@ export const router = createBrowserRouter([
       { path: 'games', element: s(<GamesPage />) },
       { path: 'games/wheel', element: s(<WheelGame />) },
       { path: 'games/quiz', element: s(<DailyRoundGame key="quiz" kind="quiz" title="Christmas Quiz" description="Five festive questions, one round a day. 20 Santa points for every right answer." tint="#5B3FA0" reason="Christmas Quiz" />) },
-      { path: 'games/code', element: s(<DailyRoundGame key="code" kind="code" title="Santa's Coding Challenge" description="Three “what does this print?” riddles a day. 30 Santa points for every right answer." tint="#21524A" reason="Coding Challenge" />) },
+      { path: 'games/code', element: s(<DailyRoundGame key="code" kind="code" title="Santa's Coding Challenge" description="Five code riddles a day in JavaScript, Node.js, CSS and more. 30 Santa points for every right answer." tint="#21524A" reason="Coding Challenge" />) },
       { path: 'games/memory', element: s(<MemoryGame />) },
       { path: 'games/racing', element: s(<RacingGame />) },
       { path: 'games/live', element: s(<LiveHub />) },

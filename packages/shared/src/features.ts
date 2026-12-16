@@ -106,7 +106,15 @@ export const WHEEL_PRIZES = [10, 25, 15, 50, 10, 100, 20, 30] as const; // segme
 export interface WheelState { spunToday: boolean; lastPrize: number | null }
 export interface WheelResult { segment: number; points: number }
 
-export interface QuizQuestionView { id: string; question: string; options: string[] }
+export interface QuizQuestionView {
+  id: string;
+  question: string;
+  options: string[];
+  /** Coding Challenge: language badge (JavaScript, Node.js, CSS…). */
+  lang?: string;
+  /** Coding Challenge: the prompt under the code (defaults to "What's the output?"). */
+  ask?: string;
+}
 export interface QuizStart { sessionId: string; questions: QuizQuestionView[]; alreadyPlayed: false }
 export interface QuizPlayed { alreadyPlayed: true; score: number; points: number; total: number }
 export const QuizSubmitSchema = z.object({ answers: z.array(z.number().int().min(0).max(3)).max(10) });
@@ -150,9 +158,27 @@ export interface RewardView {
   icon: string;
   cost: number;
   stockLeft: number | null;
+  /** You've claimed this one for yourself. */
   claimed: boolean;
+  /** Colleagues you've already gifted this reward to (one gift of each reward per colleague). */
+  giftedTo: string[];
 }
-export interface ShopState { rewards: RewardView[]; balance: number; claims: { id: string; title: string; status: string; createdAt: string }[] }
+export interface ShopGiftSent { id: string; title: string; icon: string; to: PersonSummary; message: string | null; anonymous: boolean; status: string; createdAt: string }
+export interface ShopGiftReceived { id: string; title: string; icon: string; from: PersonSummary | null; message: string | null; status: string; createdAt: string }
+export interface ShopState {
+  rewards: RewardView[];
+  balance: number;
+  /** Rewards you claimed for yourself. */
+  claims: { id: string; title: string; status: string; createdAt: string }[];
+  giftsSent: ShopGiftSent[];
+  giftsReceived: ShopGiftReceived[];
+}
+/** POST /api/shop/:rewardId/redeem. No recipient (or yourself) = claim it for you. */
+export const RedeemSchema = z.object({
+  recipientId: z.string().min(1).optional(),
+  message: z.string().trim().max(200).optional(),
+  anonymous: z.boolean().optional(),
+});
 
 // ——— Secret Santa gift exchange ———
 export type ExchangeStatus = 'DRAFT' | 'DRAWN' | 'REVEALED';
@@ -163,6 +189,8 @@ export const CreateExchangeSchema = z.object({
   exchangeDate: z.iso.date().nullable().default(null),
 });
 export type CreateExchangeInput = z.infer<typeof CreateExchangeSchema>;
+/** One-click draw for the whole team. `redraw` must be set to replace pairs that were already drawn. */
+export const DrawEveryoneSchema = z.object({ redraw: z.boolean().default(false) });
 export const SetParticipantsSchema = z.object({ userIds: z.array(z.string().min(1)).max(500) });
 export const WishesSchema = z.object({ wishes: z.string().trim().max(400, 'Keep your wishes under 400 characters') });
 
@@ -202,7 +230,7 @@ export interface MyExchange {
   myPhone: string;
   opened: boolean;
   /** Your giftee, including where to deliver the gift. */
-  giftee: (PersonSummary & { wishes: string; bio: string; address: string; phone: string }) | null;
+  giftee: (PersonSummary & { wishes: string; bio: string; email: string; address: string; phone: string }) | null;
   mySanta: PersonSummary | null;
 }
 

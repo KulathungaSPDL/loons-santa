@@ -3,6 +3,9 @@ import { getAccessToken, refreshSession } from './api';
 
 let socket: Socket | null = null;
 
+/** Live multiplayer games need a long-running server; the Netlify build switches them off (VITE_LIVE_GAMES=off). */
+export const LIVE_GAMES_ENABLED = import.meta.env.VITE_LIVE_GAMES !== 'off';
+
 /**
  * One shared Socket.IO connection for live games. It authenticates with the same
  * access token as the API; if that has expired, it refreshes once and reconnects.

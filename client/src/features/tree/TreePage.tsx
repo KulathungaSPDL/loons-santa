@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Box, Button, ButtonBase, CircularProgress, IconButton, LinearProgress, Popover, TextField, Tooltip, Typography } from '@mui/material';
 import { AnimatePresence, motion } from 'framer-motion';
@@ -6,14 +6,14 @@ import { Sparkles, Trash2 } from 'lucide-react';
 import { CreateOrnamentSchema, MAX_ORNAMENTS_PER_PERSON, ORNAMENT_COLORS, ORNAMENT_SHAPES, hasRole, type OrnamentShape, type OrnamentView, type TreeState } from '@loons-santa/shared';
 import { FeaturePage, HeaderStat, rise, surface } from '@/components/common/FeaturePage';
 import { Confetti } from '@/components/animations/Confetti';
-import { GiantTree } from '@/features/welcome/GiantTree';
 import { api } from '@/services/api';
 import { useMe } from '@/hooks/useMe';
 import { useCelebrate, useErrorToast } from '@/hooks/useCelebrate';
 import { timeAgo } from '@/utils/time';
 import { colors, fonts } from '@/theme/tokens';
 import { OrnamentGlyph } from './OrnamentGlyph';
-import { slotPosition } from './slots';
+import { MagicTree } from './MagicTree';
+import { TREE_H, TREE_W, slotPosition } from './slots';
 
 const KEY = ['tree'];
 const SHAPE_NAMES: Record<OrnamentShape, string> = { ball: 'Bauble', star: 'Star', bell: 'Bell', heart: 'Heart', snowflake: 'Snowflake' };
@@ -31,6 +31,10 @@ export default function TreePage() {
   const [justAdded, setJustAdded] = useState<string | null>(null);
   const [burst, setBurst] = useState(0);
   const [open, setOpen] = useState<{ el: HTMLElement; o: OrnamentView } | null>(null);
+
+  // The tree is taller than most screens: bring a newly hung ornament into view.
+  const freshRef = useRef<HTMLButtonElement>(null);
+  useEffect(() => { if (justAdded) freshRef.current?.scrollIntoView({ block: 'center', behavior: 'smooth' }); }, [justAdded]);
 
   const hang = useMutation({
     mutationFn: async () => (await api.post<{ ornament: OrnamentView; pointsAwarded: number }>('/tree/ornaments', CreateOrnamentSchema.parse({ shape, color, message }))).data,
@@ -61,6 +65,7 @@ export default function TreePage() {
       title="Magic Tree"
       description="Design an ornament, add a wish and hang it on the Loons tree for everyone to see."
       tint="#2E6B5E"
+      maxWidth={1440}
       aside={data && (
         <Box sx={{ display: 'flex', gap: 1.5 }}>
           <HeaderStat label="Ornaments" value={data.stats.ornaments} />
@@ -69,20 +74,22 @@ export default function TreePage() {
       )}
     >
       {burst > 0 && <Confetti key={burst} origin={{ x: 40, y: 45 }} />}
-      <Box sx={{ display: 'grid', gridTemplateColumns: { xs: 'minmax(0,1fr)', md: 'minmax(0,1.25fr) minmax(0,1fr)' }, gap: { xs: 3, md: 4 }, alignItems: 'start' }}>
+      <Box sx={{ display: 'grid', gridTemplateColumns: { xs: 'minmax(0,1fr)', md: 'minmax(0,1fr) 350px', lg: 'minmax(0,1fr) 400px' }, gap: { xs: 3, md: 3, lg: 4 }, alignItems: 'start' }}>
         {/* ——— The tree ——— */}
         <motion.div {...rise(0.1)}>
-          <Box sx={{ position: 'relative', maxWidth: 560, mx: 'auto', aspectRatio: '600 / 860' }}>
-            <Box sx={{ position: 'absolute', inset: 0 }}><GiantTree decorations={false} /></Box>
+          {/* Edge to edge on phones, up to 880px wide on desktop. */}
+          <Box sx={{ position: 'relative', maxWidth: 880, mx: { xs: -2, md: 'auto' }, aspectRatio: `${TREE_W} / ${TREE_H}` }}>
+            <Box sx={{ position: 'absolute', inset: 0 }}><MagicTree /></Box>
             {data?.ornaments.map((o) => {
               const p = slotPosition(o.slot);
               const fresh = o.id === justAdded;
               return (
                 <Tooltip key={o.id} title={<><b>{o.mine ? 'Your ornament' : o.author.name}</b>{o.message && <><br />“{o.message}”</>}</>} placement="top" arrow>
                   <ButtonBase
+                    ref={fresh ? freshRef : undefined}
                     aria-label={`${SHAPE_NAMES[o.shape]} by ${o.author.name}${o.message ? `: ${o.message}` : ''}`}
                     onClick={(e) => setOpen({ el: e.currentTarget, o })}
-                    sx={{ position: 'absolute', left: `${(p.x / 600) * 100}%`, top: `${(p.y / 860) * 100}%`, width: '6.4%', transform: 'translate(-50%, -30%)', borderRadius: '50%', zIndex: fresh ? 3 : 1, '&:hover > div, &:focus-visible > div': { transform: 'scale(1.35)' }, '&:focus-visible': { outline: `2px solid ${colors.goldSoft}` } }}
+                    sx={{ position: 'absolute', left: `${(p.x / TREE_W) * 100}%`, top: `${(p.y / TREE_H) * 100}%`, width: { xs: '7.4%', md: '6.4%' }, transform: 'translate(-50%, -30%)', borderRadius: '50%', zIndex: fresh ? 3 : 1, '&:hover > div, &:focus-visible > div': { transform: 'scale(1.35)' }, '&:focus-visible': { outline: `2px solid ${colors.goldSoft}` } }}
                   >
                     <motion.div
                       initial={fresh ? { y: -520, scale: 2.4, rotate: -40, opacity: 0 } : { opacity: 0, scale: 0.4 }}
@@ -102,13 +109,13 @@ export default function TreePage() {
         </motion.div>
 
         {/* ——— Workshop ——— */}
-        <Box sx={{ display: 'grid', gap: 2.5 }}>
+        <Box sx={{ display: 'grid', gap: 2.5, position: { md: 'sticky' }, top: { md: 96 } }}>
           <motion.div {...rise(0.2)}>
             <Box sx={{ ...surface, p: { xs: 2.5, md: 3.5 } }}>
               <Typography sx={{ fontFamily: fonts.ui, fontSize: 10.5, fontWeight: 600, letterSpacing: '.24em', color: colors.gold }}>ORNAMENT WORKSHOP</Typography>
               <Typography sx={{ fontFamily: fonts.display, fontWeight: 700, fontSize: 28, color: colors.white, mb: 2.5 }}>Make your ornament</Typography>
 
-              <Box sx={{ display: 'grid', gridTemplateColumns: '120px 1fr', gap: 2.5, alignItems: 'center', mb: 2.5 }}>
+              <Box sx={{ display: 'grid', gridTemplateColumns: '96px 1fr', gap: 2.25, alignItems: 'center', mb: 2.5 }}>
                 <Box sx={{ height: 140, borderRadius: '18px', display: 'grid', placeItems: 'center', background: `radial-gradient(circle at 50% 45%, ${color}38, rgba(6,12,30,.5) 70%)`, border: '1px solid rgba(245,235,214,.08)' }}>
                   <AnimatePresence mode="wait">
                     <motion.div key={shape + color} initial={{ scale: 0.6, rotate: -15, opacity: 0 }} animate={{ scale: 1, rotate: 0, opacity: 1 }} exit={{ scale: 0.6, opacity: 0 }} transition={{ type: 'spring', stiffness: 300, damping: 18 }}>
@@ -128,10 +135,10 @@ export default function TreePage() {
                     ))}
                   </Box>
                   <Label>Colour</Label>
-                  <Box role="radiogroup" aria-label="Colour" sx={{ display: 'flex', gap: 0.75, flexWrap: 'wrap' }}>
+                  <Box role="radiogroup" aria-label="Colour" sx={{ display: 'flex', gap: 0.5, flexWrap: 'wrap' }}>
                     {ORNAMENT_COLORS.map((c) => (
                       <ButtonBase key={c} role="radio" aria-checked={color === c} aria-label={`Colour ${c}`} onClick={() => setColor(c)}
-                        sx={{ width: 26, height: 26, borderRadius: '50%', background: `radial-gradient(circle at 35% 30%, #fff8, ${c} 55%)`, boxShadow: color === c ? `0 0 0 2px ${colors.night}, 0 0 0 4px ${colors.gold}` : 'inset 0 0 0 1px rgba(255,255,255,.2)', transition: 'transform .2s', '&:hover': { transform: 'scale(1.12)' } }} />
+                        sx={{ width: 24, height: 24, borderRadius: '50%', background: `radial-gradient(circle at 35% 30%, #fff8, ${c} 55%)`, boxShadow: color === c ? `0 0 0 2px ${colors.night}, 0 0 0 4px ${colors.gold}` : 'inset 0 0 0 1px rgba(255,255,255,.2)', transition: 'transform .2s', '&:hover': { transform: 'scale(1.12)' } }} />
                     ))}
                   </Box>
                 </Box>

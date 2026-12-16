@@ -1,7 +1,8 @@
 import { useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
-import { cloudTex } from './textures';
+import { forestFirGeometry } from '@/features/village/scene/shapes';
+import { cloudTex, glowTex } from './textures';
 import { heightAt } from './Village';
 
 /** Soft cloud banks: moonlit puffs drifting slowly across the valley edges and the sky. */
@@ -50,7 +51,7 @@ export function Snow({ count = 2500 }: { count?: number }) {
       pos[i * 3] = (Math.random() - 0.5) * 90;
       pos[i * 3 + 1] = Math.random() * 40;
       pos[i * 3 + 2] = -50 + Math.random() * 75;
-      speed[i] = 0.8 + Math.random() * 1.6;
+      speed[i] = 0.6 + Math.random() * 1.1;
     }
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
@@ -59,8 +60,9 @@ export function Snow({ count = 2500 }: { count?: number }) {
   useFrame((state, dt) => {
     const p = geo.attributes.position as THREE.BufferAttribute;
     const t = state.clock.elapsedTime;
+    const step = Math.min(dt, 0.05); // no jump after the tab was in the background
     for (let i = 0; i < count; i++) {
-      let y = p.getY(i) - speed[i] * dt;
+      let y = p.getY(i) - speed[i] * step;
       if (y < 0) y = 40;
       p.setY(i, y);
       p.setX(i, p.getX(i) + Math.sin(t * 0.6 + i) * 0.004);
@@ -69,7 +71,7 @@ export function Snow({ count = 2500 }: { count?: number }) {
   });
   return (
     <points ref={ref} geometry={geo}>
-      <pointsMaterial color="#FFFFFF" size={0.16} sizeAttenuation transparent opacity={0.85} depthWrite={false} />
+      <pointsMaterial map={glowTex()} color="#FFFFFF" size={0.26} sizeAttenuation transparent opacity={0.8} depthWrite={false} />
     </points>
   );
 }
@@ -81,18 +83,13 @@ export function ForegroundFrame() {
     { p: [-34, 0, 20], s: 3.2 }, { p: [-40, 0, 14], s: 3.8 }, { p: [-29, 0, 25], s: 2.2 },
     { p: [44, 0, 18], s: 3.4 }, { p: [50, 0, 12], s: 4 }, { p: [39, 0, 24], s: 2.3 },
   ] as const;
+  const geo = useMemo(() => forestFirGeometry(), []);
   return (
     <group>
       {trees.map((t, i) => (
-        <group key={i} position={[t.p[0], heightAt(t.p[0], t.p[2]), t.p[2]]} scale={t.s}>
-          {[0, 1, 2].map((k) => (
-            <mesh key={k} position={[0, 1 + k * 0.85, 0]}>
-              <coneGeometry args={[1.2 - k * 0.3, 1.8, 8]} />
-              <meshStandardMaterial color={k === 2 ? '#DCE6F4' : '#0F2A27'} flatShading roughness={1} />
-            </mesh>
-          ))}
-          <mesh position={[0, 0.2, 0]}><cylinderGeometry args={[0.15, 0.2, 0.5, 6]} /><meshStandardMaterial color="#2A1D18" /></mesh>
-        </group>
+        <mesh key={i} geometry={geo} position={[t.p[0], heightAt(t.p[0], t.p[2]) - 0.3, t.p[2]]} rotation={[0, i * 1.7, 0]} scale={t.s}>
+          <meshStandardMaterial vertexColors side={THREE.DoubleSide} roughness={0.95} />
+        </mesh>
       ))}
     </group>
   );

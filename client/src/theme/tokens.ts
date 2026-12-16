@@ -15,9 +15,11 @@ export const colors = {
 } as const;
 
 export const fonts = {
-  display: '"Cormorant Garamond", "Playfair Display", Georgia, serif',
-  body: '"Nunito Sans", "Inter", system-ui, sans-serif',
-  ui: '"Inter", "Nunito Sans", system-ui, sans-serif',
+  display: '"Playfair Display Variable", "Playfair Display", Georgia, serif',
+  body: '"Inter Variable", "Inter", system-ui, sans-serif',
+  ui: '"Inter Variable", "Inter", system-ui, sans-serif',
+  /** Code touches (Awards terminal, file tabs). */
+  mono: '"JetBrains Mono Variable", "JetBrains Mono", ui-monospace, Consolas, monospace',
 } as const;
 
 export const radii = { sm: 12, md: 20, lg: 28, pill: 999 } as const;

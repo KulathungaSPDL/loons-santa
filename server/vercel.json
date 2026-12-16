@@ -1,0 +1,12 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": null,
+  "buildCommand": "cd .. && npm run build --workspace @loons-santa/shared && cd server && DATABASE_URL=file:./prisma/dev.db npx prisma generate && node scripts/turso-migrate.mjs && npx tsc -p tsconfig.build.json",
+  "outputDirectory": "public",
+  "rewrites": [
+    {
+      "source": "/(.*)",
+      "destination": "/api"
+    }
+  ]
+}

@@ -19,6 +19,8 @@ export interface Building {
   accent: string;
   /** Position on the village ring (angle in degrees, radius in world units). */
   angle: number;
+  /** Direction the front door faces, in degrees (0 = towards the visitor). */
+  facing: number;
   radius: number;
   phase: number;
   upcoming: string[];

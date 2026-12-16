@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Box, Button, CircularProgress, InputAdornment, Skeleton, TextField, Typography } from '@mui/material';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
-import { CalendarHeart, Copy, Gift, Lock, MapPin, PenLine, Phone, RotateCcw, Sparkles, Truck, User, Users, Wallet } from 'lucide-react';
+import { CalendarHeart, Copy, Gift, Lock, Mail, MapPin, PenLine, Phone, RotateCcw, Sparkles, Truck, User, Users, Wallet } from 'lucide-react';
 import { ParticipantDetailsSchema, type MyExchange, type PersonSummary } from '@loons-santa/shared';
 import { surface } from '@/components/common/FeaturePage';
 import { PersonAvatar } from '@/components/common/PersonPicker';
@@ -255,8 +255,9 @@ function MissionCard({ giftee, data, onWriteTo, justRevealed = false }: { giftee
 function DeliveryDetails({ giftee }: { giftee: Giftee }) {
   const toast = useToast();
   const has = !!(giftee.address || giftee.phone);
+  const linkSx = { color: colors.goldSoft, textDecoration: 'none', '&:hover': { textDecoration: 'underline' } };
   const copy = async () => {
-    const text = [giftee.name, giftee.address, giftee.phone].filter(Boolean).join('\n');
+    const text = [giftee.name, giftee.address, giftee.phone, giftee.email].filter(Boolean).join('\n');
     try {
       await navigator.clipboard.writeText(text);
       toast({ tone: 'success', title: 'Delivery details copied' });
@@ -269,7 +270,7 @@ function DeliveryDetails({ giftee }: { giftee: Giftee }) {
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 1.25 }}>
         <Truck size={16} color={colors.gold} />
         <Typography sx={{ fontFamily: fonts.ui, fontSize: 11, fontWeight: 700, letterSpacing: '.2em', color: colors.gold, mr: 'auto' }}>DELIVER TO</Typography>
-        {has && <Button size="small" startIcon={<Copy size={14} />} onClick={copy} sx={{ minHeight: 28, color: colors.goldSoft }}>Copy</Button>}
+        <Button size="small" startIcon={<Copy size={14} />} onClick={copy} sx={{ minHeight: 28, color: colors.goldSoft }}>Copy</Button>
       </Box>
       <Box sx={{ display: 'grid', gap: 1 }}>
         <Row icon={<User size={15} />} label="Name">{giftee.name}</Row>
@@ -277,7 +278,10 @@ function DeliveryDetails({ giftee }: { giftee: Giftee }) {
           {giftee.address ? <span style={{ whiteSpace: 'pre-wrap' }}>{giftee.address}</span> : <Missing />}
         </Row>
         <Row icon={<Phone size={15} />} label="Phone">
-          {giftee.phone ? <Box component="a" href={`tel:${giftee.phone.replace(/[^\d+]/g, '')}`} sx={{ color: colors.goldSoft, textDecoration: 'none', '&:hover': { textDecoration: 'underline' } }}>{giftee.phone}</Box> : <Missing />}
+          {giftee.phone ? <Box component="a" href={`tel:${giftee.phone.replace(/[^\d+]/g, '')}`} sx={linkSx}>{giftee.phone}</Box> : <Missing />}
+        </Row>
+        <Row icon={<Mail size={15} />} label="Email">
+          <Box component="a" href={`mailto:${giftee.email}`} sx={linkSx}>{giftee.email}</Box>
         </Row>
       </Box>
       {!has && <Typography sx={{ mt: 1.25, fontSize: 12.5, color: 'rgba(245,235,214,.55)' }}>{giftee.name.split(' ')[0]} hasn’t added delivery details yet. Check back later, or hand your gift over at the office party.</Typography>}
@@ -338,7 +342,8 @@ function DetailsEditor({ exchangeId, initial }: { exchangeId: string; initial: {
   const [errors, setErrors] = useState<{ phone?: string; address?: string }>({});
   const dirty = form.wishes !== initial.wishes || form.address !== initial.address || form.phone !== initial.phone;
   const save = useMutation({
-    mutationFn: () => api.put(`/exchange/${exchangeId}/details`, form),
+    // Send only what changed, so untouched contact details keep following what the admin has on record.
+    mutationFn: () => api.put(`/exchange/${exchangeId}/details`, Object.fromEntries(Object.entries(form).filter(([k, v]) => v !== initial[k as keyof typeof initial]))),
     onSuccess: () => { toast({ tone: 'success', title: 'Saved', body: 'Only your Secret Santa can see these.' }); queryClient.invalidateQueries({ queryKey: KEY }); },
     onError: showError,
   });

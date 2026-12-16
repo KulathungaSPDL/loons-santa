@@ -140,7 +140,7 @@ export default function WelcomePage() {
           <Reveal show={show} delay={0.45}>
             <Box sx={{ ...glass, display: 'inline-flex', alignItems: 'center', gap: 1, px: 1.5, py: 0.6, borderRadius: 999, borderColor: 'rgba(216,174,97,.35)' }}>
               <Box className="ls-glow" sx={{ width: 6, height: 6, borderRadius: '50%', background: colors.gold, boxShadow: `0 0 10px ${colors.gold}` }} />
-              <Typography sx={{ fontFamily: fonts.ui, fontSize: 'clamp(10px, 1.4svh, 11.5px)', fontWeight: 600, letterSpacing: '.22em', color: colors.goldSoft }}>LOONS LAB · CHRISTMAS {new Date().getFullYear()}</Typography>
+              <Typography sx={{ fontFamily: fonts.ui, fontSize: 'clamp(10px, 1.4svh, 11.5px)', fontWeight: 600, letterSpacing: '.22em', color: colors.goldSoft }}>LOONSLAB · CHRISTMAS {new Date().getFullYear()}</Typography>
             </Box>
           </Reveal>
 

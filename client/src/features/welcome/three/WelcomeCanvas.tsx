@@ -1,11 +1,12 @@
 import { Suspense, useMemo, useRef, useState } from 'react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { AdaptiveDpr, PerformanceMonitor } from '@react-three/drei';
-import { Bloom, BrightnessContrast, DepthOfField, EffectComposer, GodRays, HueSaturation, Vignette } from '@react-three/postprocessing';
-import { BlendFunction, KernelSize } from 'postprocessing';
+import { Bloom, EffectComposer, GodRays, ToneMapping, Vignette } from '@react-three/postprocessing';
+import { BlendFunction, KernelSize, ToneMappingMode } from 'postprocessing';
 import type { MotionValue } from 'framer-motion';
 import * as THREE from 'three';
 import { Aurora, Moon, Mountains, SkyDome, Stars } from './Sky';
+import { Reflections } from '@/features/village/scene/Reflections';
 import { Village } from './Village';
 import { SantaSleigh } from './Sleigh';
 import { Clouds, ForegroundFrame, Snow } from './Atmosphere';
@@ -28,7 +29,7 @@ function CameraRig({ mx, my, compact }: { mx: MotionValue<number>; my: MotionVal
   const pos = useMemo(() => new THREE.Vector3(), []);
   const look = useMemo(() => new THREE.Vector3(), []);
   const target = useRef(new THREE.Vector3(8, 9, -30));
-  useFrame((state) => {
+  useFrame((state, dt) => {
     const t = state.clock.elapsedTime;
     if (compact) {
       // Phones: village kept in the bottom band under the centred text; gentle orbit for depth.
@@ -41,8 +42,9 @@ function CameraRig({ mx, my, compact }: { mx: MotionValue<number>; my: MotionVal
     }
     pos.x += mx.get() * 3;
     pos.y -= my.get() * 1.6;
-    camera.position.lerp(pos, 0.06);
-    target.current.lerp(look, 0.06);
+    const k = 1 - Math.exp(-3.2 * Math.min(dt, 0.1)); // same glide at any frame rate
+    camera.position.lerp(pos, k);
+    target.current.lerp(look, k);
     camera.lookAt(target.current);
   });
   return null;
@@ -80,33 +82,35 @@ function LensFlakes({ count = 70 }: { count?: number }) {
 }
 
 export default function WelcomeCanvas({ mx, my }: { mx: MotionValue<number>; my: MotionValue<number> }) {
-  const [lowPower, setLowPower] = useState(false);
+  // 2 = full quality, 1 = standard resolution, 0 = no shadows or effects. Steps down only if frames drop.
+  const [quality, setQuality] = useState(2);
+  const lowPower = quality === 0;
   const compact = typeof window !== 'undefined' && window.innerWidth < 900;
   const cinematic = !lowPower && !compact; // full effects tier
   const [moon, setMoon] = useState<THREE.Mesh | null>(null);
 
   return (
     <Canvas
-      shadows={cinematic ? 'soft' : false}
-      dpr={[1, 1.6]}
-      camera={{ position: [-6, 17, 36], fov: compact ? 58 : 45, near: 0.5, far: 900 }}
-      gl={{ antialias: false, powerPreference: 'high-performance', stencil: false }}
+      shadows={cinematic}
+      dpr={quality === 2 ? [1, 2] : 1}
+      camera={{ position: [-6, 17, 36], fov: compact ? 58 : 45, near: 1, far: 900 }}
+      gl={{ antialias: true, powerPreference: 'high-performance', stencil: false }}
       style={{ position: 'absolute', inset: 0 }}
       aria-hidden
     >
       <color attach="background" args={['#050B1C']} />
       <fogExp2 attach="fog" args={['#18234A', 0.0036]} />
-      <PerformanceMonitor onDecline={() => setLowPower(true)} />
+      <PerformanceMonitor onDecline={() => setQuality((q) => Math.max(0, q - 1))} />
       <AdaptiveDpr pixelated={false} />
 
-      <hemisphereLight args={['#8FA8EE', '#2A3354', 1.0]} />
+      <hemisphereLight args={['#8EA6DC', '#2B3350', 0.5]} />
       {/* Moonlight from behind the village: long shadows reach toward the viewer */}
       <directionalLight
         position={[40, 50, -110]}
-        intensity={1.9}
-        color="#D3DEFF"
+        intensity={1.5}
+        color="#C9D8FF"
         castShadow={cinematic}
-        shadow-mapSize={[2048, 2048]}
+        shadow-mapSize={[3072, 3072]}
         shadow-bias={-0.0004}
         shadow-normalBias={0.04}
         shadow-camera-left={-75}
@@ -116,8 +120,8 @@ export default function WelcomeCanvas({ mx, my }: { mx: MotionValue<number>; my:
         shadow-camera-near={20}
         shadow-camera-far={260}
       />
-      <directionalLight position={[-30, 20, 30]} intensity={0.45} color="#FFC890" />
-      <ambientLight intensity={0.18} color="#FFD7A8" />
+      <directionalLight position={[-30, 20, 30]} intensity={0.5} color="#C7D3F5" />
+      <Reflections />
 
       <Suspense fallback={null}>
         <SkyDome />
@@ -137,13 +141,11 @@ export default function WelcomeCanvas({ mx, my }: { mx: MotionValue<number>; my:
       <CameraRig mx={mx} my={my} compact={compact} />
 
       {!lowPower && (
-        <EffectComposer multisampling={0} enableNormalPass={false}>
-          <>{cinematic && <DepthOfField target={[8, 4, -26]} focalLength={0.06} bokehScale={3} height={540} />}</>
-          <>{cinematic && moon && <GodRays sun={moon} blendFunction={BlendFunction.SCREEN} samples={50} density={0.94} decay={0.93} weight={0.5} exposure={0.45} clampMax={1} kernelSize={KernelSize.SMALL} blur />}</>
-          <Bloom mipmapBlur intensity={1.3} luminanceThreshold={0.8} luminanceSmoothing={0.25} radius={0.78} />
-          <HueSaturation saturation={0.14} />
-          <BrightnessContrast brightness={-0.02} contrast={0.17} />
-          <Vignette offset={0.25} darkness={0.8} eskil={false} />
+        <EffectComposer multisampling={4} enableNormalPass={false} autoClear={false}>
+          <>{cinematic && moon && <GodRays sun={moon} blendFunction={BlendFunction.SCREEN} samples={50} density={0.94} decay={0.93} weight={0.22} exposure={0.16} clampMax={1} kernelSize={KernelSize.SMALL} blur />}</>
+          <Bloom mipmapBlur intensity={0.55} luminanceThreshold={1} luminanceSmoothing={0.3} radius={0.7} />
+          <Vignette offset={0.3} darkness={0.5} eskil={false} />
+          <ToneMapping mode={ToneMappingMode.ACES_FILMIC} />
         </EffectComposer>
       )}
     </Canvas>

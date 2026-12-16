@@ -42,7 +42,7 @@ gamesRouter.post('/wheel/spin', async (req, res) => {
 // ——— Daily question rounds (Christmas Quiz, Coding Challenge): graded on the server ———
 
 const ROUND_TIME_LIMIT_MS = 15 * 60_000;
-type Bank = { q: string; options: [string, string, string, string]; answer: number }[];
+type Bank = { q: string; options: [string, string, string, string]; answer: number; lang?: string; ask?: string }[];
 
 /** Registers GET /<path> (today's round) and POST /<path>/:id/submit for a once-a-day question round. */
 function dailyRound(path: string, game: string, label: string, bank: Bank, length: number, pointsPerCorrect: number) {
@@ -66,7 +66,7 @@ function dailyRound(path: string, game: string, label: string, bank: Bank, lengt
         throw err;
       });
     }
-    const questions = pick(s.seed).map((q) => ({ id: String(q.i), question: q.q, options: q.options }));
+    const questions = pick(s.seed).map((q) => ({ id: String(q.i), question: q.q, options: q.options, ...(q.lang && { lang: q.lang }), ...(q.ask && { ask: q.ask }) }));
     res.json({ sessionId: s.id, questions, alreadyPlayed: false } satisfies QuizStart);
   });
 

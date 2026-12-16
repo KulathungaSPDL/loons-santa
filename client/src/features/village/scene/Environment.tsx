@@ -1,7 +1,9 @@
 import { useLayoutEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
-import { M, glowTexture, roofGeometry } from './materials';
+import { M, glowTexture } from './materials';
+import { Reflections } from './Reflections';
+import { RoundedBox, forestFirGeometry, groundY, ridgeGeometry, snowRoofGeometry } from './shapes';
 import { Glow } from './Glow';
 import { seeded } from '@/utils/random';
 import { RING_BUILDINGS } from '../data/buildings';
@@ -17,27 +19,29 @@ export function Environment({ lowPower }: { lowPower: boolean }) {
   return (
     <>
       <color attach="background" args={['#050B1C']} />
-      <fogExp2 attach="fog" args={['#1A2550', 0.0085]} />
-      <hemisphereLight args={['#8FA8EE', '#2A3354', 0.95]} />
+      <fogExp2 attach="fog" args={['#1B2746', 0.0095]} />
+      <hemisphereLight args={['#8EA6DC', '#2B3350', 0.5]} />
       {/* Moonlight with soft shadows */}
       <directionalLight
-        position={[-24, 30, -30]}
-        intensity={1.6}
-        color="#D3DEFF"
+        position={[-26, 30, 14]}
+        intensity={1.05}
+        color="#C9D8FF"
         castShadow={!lowPower}
-        shadow-mapSize={[2048, 2048]}
+        shadow-mapSize={[3072, 3072]}
         shadow-bias={-0.0005}
         shadow-normalBias={0.03}
-        shadow-camera-left={-22}
-        shadow-camera-right={22}
-        shadow-camera-top={22}
-        shadow-camera-bottom={-22}
-        shadow-camera-near={5}
+        shadow-camera-left={-34}
+        shadow-camera-right={34}
+        shadow-camera-top={30}
+        shadow-camera-bottom={-30}
+        shadow-camera-near={1}
         shadow-camera-far={90}
       />
-      <ambientLight intensity={0.16} color="#FFD7A8" />
+      {/* cool rim light from the moon side */}
+      <directionalLight position={[30, 18, -40]} intensity={0.7} color="#8FB0FF" />
+      <Reflections />
       {/* Warm light pooling round the plaza */}
-      <pointLight position={[0, 3, 0]} color="#FFB35A" intensity={70} distance={14} decay={2} />
+      <pointLight position={[0, 4, 4.5]} color="#FFB96B" intensity={34} distance={16} decay={2} />
 
       <SkyDome />
       <Stars count={lowPower ? 600 : 1400} />
@@ -52,7 +56,7 @@ export function Environment({ lowPower }: { lowPower: boolean }) {
       <StringLights />
       <RingLamps />
       <Town count={lowPower ? 24 : 40} />
-      <Forest count={lowPower ? 110 : 200} />
+      <Forest count={lowPower ? 130 : 260} />
       <Snow count={lowPower ? 700 : 1800} />
     </>
   );
@@ -60,21 +64,11 @@ export function Environment({ lowPower }: { lowPower: boolean }) {
 
 // ——— Mountains all the way round, so every orbit angle has a horizon ———
 function MountainRing() {
-  const peaks = useMemo(() => {
-    const rnd = seeded(31);
-    return Array.from({ length: 34 }, (_, i) => {
-      const a = (i / 34) * Math.PI * 2 + rnd() * 0.1;
-      const r = 120 + rnd() * 40;
-      return { x: Math.cos(a) * r, z: Math.sin(a) * r, h: 28 + rnd() * 34, w: 22 + rnd() * 18 };
-    });
-  }, []);
+  const layers = useMemo(() => [ridgeGeometry(112, 34, 0.7, '#22305A', '#C3D1EC'), ridgeGeometry(150, 62, 2.1, '#1A264C', '#A9BAE0')], []);
   return (
-    <group position={[0, -4, 0]}>
-      {peaks.map((p, i) => (
-        <group key={i} position={[p.x, 0, p.z]}>
-          <mesh position={[0, p.h / 2, 0]}><coneGeometry args={[p.w, p.h, 5]} /><meshStandardMaterial color={i % 2 ? '#1B2850' : '#24345F'} flatShading roughness={1} /></mesh>
-          <mesh position={[0, p.h * 0.83, 0]}><coneGeometry args={[p.w * 0.36, p.h * 0.34, 5]} /><meshStandardMaterial color="#D3DEF2" flatShading roughness={1} /></mesh>
-        </group>
+    <group position={[0, 3, 0]}>
+      {layers.map((g, i) => (
+        <mesh key={i} geometry={g}><meshStandardMaterial vertexColors side={THREE.DoubleSide} roughness={1} /></mesh>
       ))}
     </group>
   );
@@ -83,12 +77,12 @@ function MountainRing() {
 // ——— Ground: sparkly snow with gentle rolling hills outside the town ———
 function Ground() {
   const geo = useMemo(() => {
-    const g = new THREE.CircleGeometry(110, 96, 0, Math.PI * 2);
+    // Needs rings between the centre and the rim: with only a rim, the snow forms a bowl that buries the village.
+    const g = new THREE.RingGeometry(0, 125, 160, 90);
     g.rotateX(-Math.PI / 2);
     const p = g.attributes.position as THREE.BufferAttribute;
     for (let i = 0; i < p.count; i++) {
-      const x = p.getX(i), z = p.getZ(i), r = Math.hypot(x, z);
-      p.setY(i, r < 28 ? 0 : (r - 28) * 0.12 + Math.sin(x * 0.12) * Math.cos(z * 0.1) * 1.6);
+      p.setY(i, groundY(p.getX(i), p.getZ(i)));
     }
     g.computeVertexNormals();
     return g;
@@ -101,7 +95,7 @@ function Ground() {
   }, []);
   return (
     <mesh geometry={geo} receiveShadow>
-      <meshStandardMaterial map={tex} color="#E6EDF8" emissive="#26335A" emissiveIntensity={0.35} roughness={0.95} />
+      <meshStandardMaterial map={tex} color="#C4D2EC" emissive="#1A2547" emissiveIntensity={0.25} roughness={0.92} />
     </mesh>
   );
 }
@@ -132,7 +126,7 @@ function cobbleTexture() {
 
 function Plaza() {
   const cobble = useMemo(() => { const t = cobbleTexture(); t.repeat.set(3, 3); return t; }, []);
-  const ringCobble = useMemo(() => { const t = cobbleTexture(); t.repeat.set(14, 1.2); return t; }, []);
+  const ringCobble = useMemo(() => { const t = cobbleTexture(); t.repeat.set(6.5, 6.5); return t; }, []);
   const star = useMemo(() => {
     const s = new THREE.Shape();
     for (let i = 0; i < 10; i++) {
@@ -143,14 +137,14 @@ function Plaza() {
   }, []);
   return (
     <group>
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.012, 0]} receiveShadow><circleGeometry args={[3.6, 48]} /><meshStandardMaterial map={cobble} roughness={0.9} /></mesh>
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.035, 0]} receiveShadow><circleGeometry args={[3.6, 96]} /><meshStandardMaterial map={cobble} roughness={0.9} /></mesh>
       {/* gold star inlay under the tree */}
-      <mesh geometry={star} rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.02, 0]}><meshStandardMaterial color="#D8AE61" metalness={0.8} roughness={0.3} emissive="#6B4A10" emissiveIntensity={0.4} /></mesh>
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.022, 0]}><ringGeometry args={[3.35, 3.6, 64]} /><meshStandardMaterial color="#D8AE61" metalness={0.8} roughness={0.3} emissive="#6B4A10" emissiveIntensity={0.5} /></mesh>
+      <mesh geometry={star} rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.05, 0]}><meshStandardMaterial color="#D8AE61" metalness={0.8} roughness={0.3} emissive="#6B4A10" emissiveIntensity={0.4} /></mesh>
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.05, 0]}><ringGeometry args={[3.45, 3.6, 128]} /><meshStandardMaterial color="#D8AE61" metalness={0.8} roughness={0.3} emissive="#6B4A10" emissiveIntensity={0.5} /></mesh>
       {/* ring road: cobbles with snowbanks on both edges */}
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.012, 0]} receiveShadow><ringGeometry args={[6.4, 7.8, 96, 1]} /><meshStandardMaterial map={ringCobble} roughness={0.9} /></mesh>
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.035, 0]} receiveShadow><ringGeometry args={[6.4, 7.8, 160, 1]} /><meshStandardMaterial map={ringCobble} roughness={0.9} /></mesh>
       {[6.3, 7.95].map((r) => (
-        <mesh key={r} rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.02, 0]} scale={[1, 1, 0.5]}><torusGeometry args={[r, 0.22, 6, 96]} /><meshStandardMaterial color="#F2F6FC" emissive="#3A4A70" emissiveIntensity={0.3} roughness={1} /></mesh>
+        <mesh key={r} rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.02, 0]} scale={[1, 1, 0.5]}><torusGeometry args={[r, 0.2, 14, 160]} /><meshStandardMaterial color="#F2F6FC" emissive="#3A4A70" emissiveIntensity={0.3} roughness={1} /></mesh>
       ))}
     </group>
   );
@@ -166,7 +160,7 @@ function Paths() {
         const len = b.radius - 4.2;
         const cx = x * 0.5 + x * (1.7 / b.radius), cz = z * 0.5 + z * (1.7 / b.radius);
         return (
-          <mesh key={b.id} position={[cx, 0.014, cz]} rotation={[-Math.PI / 2, 0, a]} receiveShadow>
+          <mesh key={b.id} position={[cx, 0.02, cz]} rotation={[-Math.PI / 2, 0, a]} receiveShadow>
             <planeGeometry args={[1.1, len]} />
             <meshStandardMaterial map={tex} roughness={0.9} />
           </mesh>
@@ -221,11 +215,11 @@ function RingLamps() {
         const p = lampAt(i);
         return (
           <group key={i} position={p}>
-            <mesh material={M.dark} position={[0, 0.9, 0]} castShadow><cylinderGeometry args={[0.05, 0.08, 1.8, 6]} /></mesh>
-            <mesh material={M.windowWarm} position={[0, 1.92, 0]}><boxGeometry args={[0.22, 0.26, 0.22]} /></mesh>
-            <mesh material={M.dark} position={[0, 2.12, 0]}><coneGeometry args={[0.2, 0.18, 4]} /></mesh>
-            <mesh material={M.ruby} position={[0, 1.55, 0.06]}><torusGeometry args={[0.12, 0.04, 6, 12]} /></mesh>
-            <Glow position={[0, 1.92, 0]} size={2} opacity={0.6} />
+            <mesh material={M.dark} position={[0, 0.9, 0]} castShadow><cylinderGeometry args={[0.035, 0.07, 1.8, 16]} /></mesh>
+            <mesh material={M.windowWarm} position={[0, 1.92, 0]}><RoundedBox args={[0.22, 0.28, 0.22]} /></mesh>
+            <mesh material={M.dark} position={[0, 2.12, 0]}><coneGeometry args={[0.2, 0.18, 24]} /></mesh>
+            <mesh material={M.ruby} position={[0, 1.55, 0.06]}><torusGeometry args={[0.12, 0.04, 12, 28]} /></mesh>
+            <Glow position={[0, 1.92, 0]} size={1.7} opacity={0.42} />
           </group>
         );
       })}
@@ -248,7 +242,7 @@ function StringLights() {
   }, []);
   const wireGeo = useMemo(() => new THREE.BufferGeometry().setFromPoints(wire), [wire]);
   const bulbs = useMemo(() => wire.filter((_, i) => i % 13 !== 0 && i % 2 === 0), [wire]);
-  const palette = useMemo(() => ['#FF4D5E', '#FFD27A', '#7FE0C2', '#6FB7FF', '#FFFFFF'].map((c) => new THREE.Color(c).multiplyScalar(2.4)), []);
+  const palette = useMemo(() => ['#FF4D5E', '#FFD27A', '#7FE0C2', '#6FB7FF', '#FFFFFF'].map((c) => new THREE.Color(c).multiplyScalar(1.8)), []);
   useLayoutEffect(() => {
     const m = new THREE.Matrix4();
     bulbs.forEach((p, i) => {
@@ -258,13 +252,14 @@ function StringLights() {
     ref.current!.instanceMatrix.needsUpdate = true;
     ref.current!.instanceColor!.needsUpdate = true;
   }, [bulbs, palette]);
+  const tmp = useMemo(() => new THREE.Color(), []);
   // Gentle chase: dim and brighten the bulbs in a travelling wave.
   useFrame(({ clock }) => {
     const mesh = ref.current;
     if (!mesh?.instanceColor) return;
-    const c = new THREE.Color();
+    const c = tmp;
     bulbs.forEach((_, i) => {
-      const k = 0.55 + 0.45 * Math.sin(clock.elapsedTime * 2.2 - i * 0.45);
+      const k = 0.55 + 0.45 * Math.sin(clock.elapsedTime * 1.4 - i * 0.45);
       mesh.setColorAt(i, c.copy(palette[i % palette.length]).multiplyScalar(k));
     });
     mesh.instanceColor.needsUpdate = true;
@@ -289,7 +284,7 @@ function Town({ count }: { count: number }) {
   const roofs = useRef<THREE.InstancedMesh>(null);
   const wins = useRef<THREE.InstancedMesh>(null);
   const drifts = useRef<THREE.InstancedMesh>(null);
-  const roofGeo = useMemo(() => roofGeometry(1, 1, 1), []);
+  const roofGeo = useMemo(() => snowRoofGeometry(1, 1, 1), []);
   const houses = useMemo(() => {
     const rnd = seeded(23);
     const colors = ['#B23A3A', '#8E2E36', '#E8DCC2', '#2F5E4E', '#3B4F86', '#C9A26B', '#7A4E3A', '#5A6F96'];
@@ -336,10 +331,10 @@ function Town({ count }: { count: number }) {
   const glow = glowTexture();
   return (
     <group>
-      <instancedMesh ref={walls} args={[undefined, undefined, houses.length]} castShadow receiveShadow><boxGeometry /><meshStandardMaterial roughness={0.85} /></instancedMesh>
-      <instancedMesh ref={roofs} args={[roofGeo, undefined, houses.length]} castShadow><meshStandardMaterial color="#FFFFFF" emissive="#55658F" emissiveIntensity={0.4} roughness={0.9} /></instancedMesh>
+      <instancedMesh ref={walls} args={[undefined, undefined, houses.length]} castShadow receiveShadow><RoundedBox args={[1, 1, 1]} /><meshStandardMaterial roughness={0.85} /></instancedMesh>
+      <instancedMesh ref={roofs} args={[roofGeo, undefined, houses.length]} castShadow><meshStandardMaterial color="#FFFFFF" emissive="#2A3658" emissiveIntensity={0.3} roughness={0.9} /></instancedMesh>
       <instancedMesh ref={wins} args={[undefined, undefined, houses.length * 4]}><planeGeometry /><meshBasicMaterial toneMapped={false} /></instancedMesh>
-      <instancedMesh ref={drifts} args={[undefined, undefined, houses.length]}><sphereGeometry args={[1, 14, 6, 0, Math.PI * 2, 0, Math.PI / 2]} /><meshStandardMaterial color="#F2F6FC" emissive="#3A4A70" emissiveIntensity={0.3} roughness={1} /></instancedMesh>
+      <instancedMesh ref={drifts} args={[undefined, undefined, houses.length]}><sphereGeometry args={[1, 32, 12, 0, Math.PI * 2, 0, Math.PI / 2]} /><meshStandardMaterial color="#F2F6FC" emissive="#3A4A70" emissiveIntensity={0.3} roughness={1} /></instancedMesh>
       {houses.map((h, i) => (
         <sprite key={i} position={[h.x, h.h * 0.6, h.z]} scale={[h.w * 2.6, h.h * 2, 1]}>
           <spriteMaterial map={glow} color="#FFB45A" transparent opacity={0.22} depthWrite={false} blending={THREE.AdditiveBlending} />
@@ -350,41 +345,36 @@ function Town({ count }: { count: number }) {
 }
 
 function Forest({ count }: { count: number }) {
-  const foliage = useRef<THREE.InstancedMesh>(null);
-  const caps = useRef<THREE.InstancedMesh>(null);
+  const ref = useRef<THREE.InstancedMesh>(null);
+  const geo = useMemo(() => forestFirGeometry(), []);
   const trees = useMemo(() => {
     const rnd = seeded(9);
-    const out: { x: number; z: number; s: number; y: number }[] = [];
+    const out: { x: number; z: number; s: number; rot: number; tall: number }[] = [];
     while (out.length < count) {
       const a = rnd() * Math.PI * 2;
-      const r = 24 + rnd() * 40;
+      const r = 24 + rnd() * 46;
       const x = Math.cos(a) * r, z = Math.sin(a) * r;
-      if (z > 10 && Math.abs(x) < 14) continue;
-      out.push({ x, z, s: 0.9 + rnd() * 1.2, y: r < 28 ? 0 : (r - 28) * 0.12 });
+      if (z > 10 && Math.abs(x) < 16) continue;
+      out.push({ x, z, s: 0.9 + rnd() * 1.1, rot: rnd() * Math.PI * 2, tall: 0.95 + rnd() * 0.35 });
     }
     return out;
   }, [count]);
 
   useLayoutEffect(() => {
-    const m = new THREE.Matrix4();
-    const q = new THREE.Quaternion();
+    const m = new THREE.Matrix4(), q = new THREE.Quaternion(), p = new THREE.Vector3(), s = new THREE.Vector3();
+    const up = new THREE.Vector3(0, 1, 0);
     trees.forEach((t, i) => {
-      m.compose(new THREE.Vector3(t.x, t.y + 1.1 * t.s, t.z), q, new THREE.Vector3(t.s, t.s, t.s));
-      foliage.current!.setMatrixAt(i * 2, m);
-      m.compose(new THREE.Vector3(t.x, t.y + 2.0 * t.s, t.z), q, new THREE.Vector3(t.s * 0.72, t.s * 0.8, t.s * 0.72));
-      foliage.current!.setMatrixAt(i * 2 + 1, m);
-      m.compose(new THREE.Vector3(t.x, t.y + 2.62 * t.s, t.z), q, new THREE.Vector3(t.s * 0.35, t.s * 0.3, t.s * 0.35));
-      caps.current!.setMatrixAt(i, m);
+      p.set(t.x, groundY(t.x, t.z) - 0.15, t.z);
+      ref.current!.setMatrixAt(i, m.compose(p, q.setFromAxisAngle(up, t.rot), s.set(t.s, t.s * t.tall, t.s)));
     });
-    foliage.current!.instanceMatrix.needsUpdate = true;
-    caps.current!.instanceMatrix.needsUpdate = true;
+    ref.current!.instanceMatrix.needsUpdate = true;
+    ref.current!.computeBoundingSphere();
   }, [trees]);
 
   return (
-    <>
-      <instancedMesh ref={foliage} args={[undefined, M.pine, trees.length * 2]} castShadow><coneGeometry args={[1.1, 1.8, 7]} /></instancedMesh>
-      <instancedMesh ref={caps} args={[undefined, M.snow, trees.length]}><coneGeometry args={[1.1, 1.2, 7]} /></instancedMesh>
-    </>
+    <instancedMesh key={count} ref={ref} args={[geo, undefined, trees.length]} castShadow receiveShadow>
+      <meshStandardMaterial vertexColors side={THREE.DoubleSide} roughness={0.95} />
+    </instancedMesh>
   );
 }
 
@@ -398,20 +388,21 @@ function Snow({ count }: { count: number }) {
       positions[i * 3] = (rnd() - 0.5) * 60;
       positions[i * 3 + 1] = rnd() * 24;
       positions[i * 3 + 2] = (rnd() - 0.5) * 60;
-      speeds[i] = 0.6 + rnd() * 1.2;
+      speeds[i] = 0.45 + rnd() * 0.75;
     }
     return { positions, speeds };
   }, [count]);
-  const mat = useMemo(() => new THREE.PointsMaterial({ color: '#FFFFFF', size: 0.2, map: glowTexture(), transparent: true, opacity: 0.9, depthWrite: false, sizeAttenuation: true }), []);
+  const mat = useMemo(() => new THREE.PointsMaterial({ color: '#FFFFFF', size: 0.16, map: glowTexture(), transparent: true, opacity: 0.75, depthWrite: false, sizeAttenuation: true }), []);
 
   useFrame(({ clock }, dt) => {
     const geo = ref.current?.geometry;
     if (!geo) return;
     const arr = geo.attributes.position.array as Float32Array;
     const t = clock.elapsedTime;
+    const step = Math.min(dt, 0.05); // no jump after the tab was in the background
     for (let i = 0; i < count; i++) {
-      arr[i * 3 + 1] -= speeds[i] * dt;
-      arr[i * 3] += Math.sin(t + i) * 0.004;
+      arr[i * 3 + 1] -= speeds[i] * step;
+      arr[i * 3] += Math.sin(t * 0.7 + i) * 0.006;
       if (arr[i * 3 + 1] < 0) arr[i * 3 + 1] = 24;
     }
     geo.attributes.position.needsUpdate = true;

@@ -2,18 +2,24 @@ import { useLayoutEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { MagicTree3D } from '@/features/village/scene/MagicTree3D';
-import { roofGeometry } from '@/features/village/scene/materials';
+import { RoundedBox, forestFirGeometry, snowRoofGeometry } from '@/features/village/scene/shapes';
 import { glowTex, snowTex } from './textures';
+
+/** Like max(0, v), but easing in, so slopes start without a crease. */
+const easeIn = (v: number, w: number) => (v <= 0 ? 0 : (v * v) / (v + w));
 
 /** Gentle valley: flat-ish village floor, hills rising at the sides and back. */
 export function heightAt(x: number, z: number) {
-  const sides = Math.max(0, Math.abs(x - 6) - 30) * 0.32;
-  const back = Math.max(0, -z - 62) * 0.35;
-  const front = Math.max(0, z - 14) * 0.25;
-  return 0.7 * Math.sin(x * 0.13) * Math.cos(z * 0.11) + sides + back + front;
+  const sides = easeIn(Math.abs(x - 6) - 26, 22) * 0.36;
+  const back = easeIn(-z - 54, 24) * 0.38;
+  const front = easeIn(z - 12, 12) * 0.28;
+  const hills = 19 * Math.tanh((sides + back) / 19); // level off into rounded hilltops
+  return 0.7 * Math.sin(x * 0.13) * Math.cos(z * 0.11) + hills + front;
 }
 
 const SQUARE = new THREE.Vector3(8, 0, -22);
+/** Centre line of the winding main street. */
+const streetZ = (x: number) => -22 + Math.sin(x * 0.12) * 4;
 
 function rng(seed: number) {
   let s = seed;
@@ -29,7 +35,7 @@ function layout(count: number) {
   while (houses.length < count && tries++ < 4000) {
     const x = -34 + r() * 80, z = -64 + r() * 66;
     if (Math.hypot(x - SQUARE.x, z - SQUARE.z) < 8) continue; // keep the square open
-    if (Math.abs(z - (-22 + Math.sin(x * 0.12) * 4)) < 1.8) continue; // main street
+    if (Math.abs(z - streetZ(x)) < 1.8) continue; // main street
     const w = 2 + r() * 1.6, d = 1.8 + r() * 1.2;
     if (houses.some((h) => Math.abs(h.x - x) < (h.w + w) / 2 + 0.7 && Math.abs(h.z - z) < (h.d + d) / 2 + 0.7)) continue;
     const face = Math.atan2(SQUARE.x - x, SQUARE.z - z); // roughly face the square
@@ -38,12 +44,39 @@ function layout(count: number) {
   return houses;
 }
 
+/** A strip of packed snow along the main street, draped over the terrain. */
+function streetGeometry() {
+  const along = 160, across = 8, half = 2;
+  const pos: number[] = [], col: number[] = [], idx: number[] = [];
+  const c = new THREE.Color('#9AA6C2');
+  for (let i = 0; i <= along; i++) {
+    const x = -34 + (80 * i) / along;
+    const ends = Math.min(1, i / 14, (along - i) / 14);
+    for (let j = 0; j <= across; j++) {
+      const k = (j / across) * 2 - 1;
+      const z = streetZ(x) + k * half;
+      pos.push(x, heightAt(x, z) + 0.05, z);
+      col.push(c.r, c.g, c.b, (1 - k * k) * ends * 0.8);
+      if (i < along && j < across) {
+        const a = i * (across + 1) + j;
+        idx.push(a, a + 1, a + across + 1, a + 1, a + across + 2, a + across + 1);
+      }
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 4));
+  g.setIndex(idx);
+  g.computeVertexNormals();
+  return g;
+}
+
 export function Village({ houseCount = 85, treeCount = 220 }: { houseCount?: number; treeCount?: number }) {
   const houses = useMemo(() => layout(houseCount), [houseCount]);
 
   // Terrain
   const terrain = useMemo(() => {
-    const g = new THREE.PlaneGeometry(260, 200, 130, 100);
+    const g = new THREE.PlaneGeometry(260, 200, 190, 146);
     g.rotateX(-Math.PI / 2);
     const p = g.attributes.position as THREE.BufferAttribute;
     for (let i = 0; i < p.count; i++) p.setY(i, heightAt(p.getX(i), p.getZ(i) - 30));
@@ -58,7 +91,9 @@ export function Village({ houseCount = 85, treeCount = 220 }: { houseCount?: num
   const chimRef = useRef<THREE.InstancedMesh>(null);
   const winRef = useRef<THREE.InstancedMesh>(null);
   const doorRef = useRef<THREE.InstancedMesh>(null);
-  const roofGeo = useMemo(() => roofGeometry(1, 1, 1), []);
+  const roofGeo = useMemo(() => snowRoofGeometry(1, 1, 1), []);
+  const firGeo = useMemo(() => forestFirGeometry(), []);
+  const street = useMemo(() => streetGeometry(), []);
   const windowsPerHouse = 4;
 
   useLayoutEffect(() => {
@@ -77,12 +112,12 @@ export function Village({ houseCount = 85, treeCount = 220 }: { houseCount?: num
       m.copy(base).multiply(local.compose(p.set(0, h.h, 0), q.identity(), s.set(h.w + 0.5, h.roofH, h.d + 0.6)));
       roofRef.current!.setMatrixAt(i, m);
       // chimney
-      m.copy(base).multiply(local.compose(p.set(h.w * 0.25, h.h + h.roofH * 0.6, -h.d * 0.15), q.identity(), s.set(0.35, 0.9, 0.35)));
+      m.copy(base).multiply(local.compose(p.set(h.w * 0.25, h.h + h.roofH * 0.9, -h.d * 0.15), q.identity(), s.set(0.35, 0.9, 0.35)));
       chimRef.current!.setMatrixAt(i, m);
       // door
       m.copy(base).multiply(local.compose(p.set(0, 0.45, h.d / 2 + 0.01), q.identity(), s.set(0.5, 0.9, 1)));
       doorRef.current!.setMatrixAt(i, m);
-      // windows on front and one side
+      // windows on the front and both sides
       for (let k = 0; k < windowsPerHouse; k++) {
         const idx = i * windowsPerHouse + k;
         if (k < 2) {
@@ -90,12 +125,12 @@ export function Village({ houseCount = 85, treeCount = 220 }: { houseCount?: num
         } else if (k === 2) {
           local.compose(p.set(h.w / 2 + 0.02, h.h * 0.6, 0), q.setFromEuler(e.set(0, Math.PI / 2, 0)), s.set(0.45, 0.5, 1));
         } else {
-          local.compose(p.set(0, h.h + h.roofH * 0.35, h.d / 2 + 0.32), q.identity(), s.set(0.32, 0.32, 1)); // attic window
+          local.compose(p.set(-h.w / 2 - 0.02, h.h * 0.6, 0), q.setFromEuler(e.set(0, -Math.PI / 2, 0)), s.set(0.45, 0.5, 1));
         }
         m.copy(base).multiply(local);
         winRef.current!.setMatrixAt(idx, m);
         const lit = r() > 0.12;
-        winRef.current!.setColorAt(idx, lit ? warm[Math.floor(r() * warm.length)].clone().multiplyScalar(1.6 + r() * 1.2) : new THREE.Color('#1A2238'));
+        winRef.current!.setColorAt(idx, lit ? warm[Math.floor(r() * warm.length)].clone().multiplyScalar(1.3 + r() * 0.7) : new THREE.Color('#1A2238'));
       }
     });
     for (const ref of [wallsRef, roofRef, chimRef, winRef, doorRef]) {
@@ -104,35 +139,35 @@ export function Village({ houseCount = 85, treeCount = 220 }: { houseCount?: num
     }
   }, [houses, roofGeo]);
 
-  // Pine forest around the village (instanced, two cone tiers + snow tips)
+  // Pine forest around the village (instanced: one smooth snowy fir)
   const trees = useMemo(() => {
     const r = rng(77);
-    const out: { x: number; z: number; s: number }[] = [];
+    const out: { x: number; z: number; s: number; rot: number; tall: number }[] = [];
     while (out.length < treeCount) {
       const x = -90 + r() * 190, z = -110 + r() * 125;
       const inVillage = x > -36 && x < 48 && z > -66 && z < 4;
       if (inVillage && r() > 0.12) continue;
       if (Math.hypot(x - SQUARE.x, z - SQUARE.z) < 9) continue;
-      out.push({ x, z, s: 0.8 + r() * 1.3 });
+      out.push({ x, z, s: 0.8 + r() * 1.2, rot: r() * Math.PI * 2, tall: 0.95 + r() * 0.35 });
     }
     return out;
   }, [treeCount]);
-  const treeRefs = [useRef<THREE.InstancedMesh>(null), useRef<THREE.InstancedMesh>(null), useRef<THREE.InstancedMesh>(null)];
+  const treeRef = useRef<THREE.InstancedMesh>(null);
   useLayoutEffect(() => {
     const m = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3();
+    const up = new THREE.Vector3(0, 1, 0);
     trees.forEach((t, i) => {
-      const y = heightAt(t.x, t.z);
-      treeRefs[0].current!.setMatrixAt(i, m.compose(p.set(t.x, y + 1.3 * t.s, t.z), q, s.set(t.s, t.s, t.s)));
-      treeRefs[1].current!.setMatrixAt(i, m.compose(p.set(t.x, y + 2.4 * t.s, t.z), q, s.set(t.s * 0.75, t.s * 0.8, t.s * 0.75)));
-      treeRefs[2].current!.setMatrixAt(i, m.compose(p.set(t.x, y + 3.1 * t.s, t.z), q, s.set(t.s * 0.35, t.s * 0.35, t.s * 0.35)));
+      p.set(t.x, heightAt(t.x, t.z) - 0.15, t.z);
+      treeRef.current!.setMatrixAt(i, m.compose(p, q.setFromAxisAngle(up, t.rot), s.set(t.s, t.s * t.tall, t.s)));
     });
-    treeRefs.forEach((r) => (r.current!.instanceMatrix.needsUpdate = true));
-  }, [trees]); // eslint-disable-line react-hooks/exhaustive-deps
+    treeRef.current!.instanceMatrix.needsUpdate = true;
+    treeRef.current!.computeBoundingSphere();
+  }, [trees]);
 
   // Street lamps along the main street
   const lamps = useMemo(() => Array.from({ length: 16 }, (_, i) => {
     const x = -30 + i * 5;
-    const z = -22 + Math.sin(x * 0.12) * 4 + (i % 2 ? 1.6 : -1.6);
+    const z = streetZ(x) + (i % 2 ? 1.6 : -1.6);
     return { x, z, y: heightAt(x, z) };
   }), []);
 
@@ -142,25 +177,24 @@ export function Village({ houseCount = 85, treeCount = 220 }: { houseCount?: num
     <group>
       {/* Snowy ground */}
       <mesh geometry={terrain} receiveShadow>
-        <meshStandardMaterial map={snowTex()} color="#E4ECF8" emissive="#253256" emissiveIntensity={0.35} roughness={0.95} />
+        <meshStandardMaterial map={snowTex()} color="#C4D2EC" emissive="#1A2547" emissiveIntensity={0.25} roughness={0.92} />
       </mesh>
-      {/* Main street (packed snow, warm-lit) */}
-      <mesh position={[6, 0.06, -22]} rotation={[-Math.PI / 2, 0, 0]}>
-        <planeGeometry args={[84, 3]} />
-        <meshStandardMaterial color="#B9C2D6" roughness={1} transparent opacity={0.55} />
+      {/* Main street: trodden snow that follows the ground and fades out at its edges */}
+      <mesh geometry={street} receiveShadow>
+        <meshStandardMaterial vertexColors transparent depthWrite={false} polygonOffset polygonOffsetFactor={-2} polygonOffsetUnits={-2} roughness={1} />
       </mesh>
 
       {/* Houses */}
-      <instancedMesh ref={wallsRef} args={[undefined, undefined, houses.length]} castShadow>
-        <boxGeometry />
+      <instancedMesh ref={wallsRef} args={[undefined, undefined, houses.length]} castShadow receiveShadow>
+        <RoundedBox args={[1, 1, 1]} />
         <meshStandardMaterial roughness={0.85} />
       </instancedMesh>
       <instancedMesh ref={roofRef} args={[roofGeo, undefined, houses.length]} castShadow>
         {/* moonlit snow: a touch of cool self-light so roofs read white, not grey */}
-        <meshStandardMaterial color="#FFFFFF" emissive="#55658F" emissiveIntensity={0.45} roughness={0.9} />
+        <meshStandardMaterial color="#FFFFFF" emissive="#2A3658" emissiveIntensity={0.3} roughness={0.9} />
       </instancedMesh>
       <instancedMesh ref={chimRef} args={[undefined, undefined, houses.length]}>
-        <boxGeometry />
+        <RoundedBox args={[1, 1, 1]} />
         <meshStandardMaterial color="#5B3A2E" roughness={0.9} />
       </instancedMesh>
       <instancedMesh ref={doorRef} args={[undefined, undefined, houses.length]}>
@@ -173,17 +207,8 @@ export function Village({ houseCount = 85, treeCount = 220 }: { houseCount?: num
       </instancedMesh>
 
       {/* Pines */}
-      <instancedMesh ref={treeRefs[0]} args={[undefined, undefined, trees.length]} castShadow>
-        <coneGeometry args={[1.25, 2.6, 7]} />
-        <meshStandardMaterial color="#1C4A40" flatShading roughness={0.95} />
-      </instancedMesh>
-      <instancedMesh ref={treeRefs[1]} args={[undefined, undefined, trees.length]} castShadow>
-        <coneGeometry args={[1.25, 2.2, 7]} />
-        <meshStandardMaterial color="#235A4D" flatShading roughness={0.95} />
-      </instancedMesh>
-      <instancedMesh ref={treeRefs[2]} args={[undefined, undefined, trees.length]}>
-        <coneGeometry args={[1.2, 1.6, 7]} />
-        <meshStandardMaterial color="#EEF3FA" flatShading roughness={1} />
+      <instancedMesh ref={treeRef} args={[firGeo, undefined, trees.length]} castShadow receiveShadow>
+        <meshStandardMaterial vertexColors side={THREE.DoubleSide} roughness={0.95} />
       </instancedMesh>
 
       {/* Church with glowing clock and steeple */}
@@ -194,15 +219,15 @@ export function Village({ houseCount = 85, treeCount = 220 }: { houseCount?: num
         <MagicTree3D hovered={false} />
       </group>
       <sprite position={[SQUARE.x, 4, SQUARE.z]} scale={[26, 18, 1]}>
-        <spriteMaterial map={glow} color="#FFB45A" transparent opacity={0.32} depthWrite={false} blending={THREE.AdditiveBlending} />
+        <spriteMaterial map={glow} color="#FFB45A" transparent opacity={0.24} depthWrite={false} blending={THREE.AdditiveBlending} />
       </sprite>
 
       {/* Lamps */}
       {lamps.map((l, i) => (
         <group key={i} position={[l.x, l.y, l.z]}>
-          <mesh position={[0, 1, 0]}><cylinderGeometry args={[0.05, 0.07, 2, 6]} /><meshStandardMaterial color="#1C2338" /></mesh>
-          <mesh position={[0, 2.08, 0]}><sphereGeometry args={[0.16, 10, 8]} /><meshBasicMaterial color={new THREE.Color('#FFD98F').multiplyScalar(3)} toneMapped={false} /></mesh>
-          <sprite position={[0, 2.08, 0]} scale={[2.6, 2.6, 1]}><spriteMaterial map={glow} color="#FFC46B" transparent opacity={0.55} depthWrite={false} blending={THREE.AdditiveBlending} /></sprite>
+          <mesh position={[0, 1, 0]}><cylinderGeometry args={[0.035, 0.065, 2, 16]} /><meshStandardMaterial color="#1C2338" /></mesh>
+          <mesh position={[0, 2.08, 0]}><sphereGeometry args={[0.15, 20, 14]} /><meshBasicMaterial color={new THREE.Color('#FFD98F').multiplyScalar(2)} toneMapped={false} /></mesh>
+          <sprite position={[0, 2.08, 0]} scale={[2.3, 2.3, 1]}><spriteMaterial map={glow} color="#FFC46B" transparent opacity={0.42} depthWrite={false} blending={THREE.AdditiveBlending} /></sprite>
         </group>
       ))}
 
@@ -216,7 +241,7 @@ export function Village({ houseCount = 85, treeCount = 220 }: { houseCount?: num
         const fx = h.x + Math.sin(h.rot) * (h.d / 2 + 0.8), fz = h.z + Math.cos(h.rot) * (h.d / 2 + 0.8);
         return (
           <sprite key={i} position={[fx, y + h.h * 0.55, fz]} scale={[h.w * 2.4, h.h * 1.8, 1]}>
-            <spriteMaterial map={glow} color="#FFB45A" transparent opacity={i % 7 === 0 ? 0.12 : 0.3} depthWrite={false} blending={THREE.AdditiveBlending} />
+            <spriteMaterial map={glow} color="#FFB45A" transparent opacity={i % 7 === 0 ? 0.1 : 0.22} depthWrite={false} blending={THREE.AdditiveBlending} />
           </sprite>
         );
       })}
@@ -238,14 +263,13 @@ function frontWindows(h: House) {
 
 /**
  * Small details that make the houses read as real buildings: window frames and glazing bars,
- * a snow drift around each base, a thick snow lip on the eaves, icicles and door wreaths.
+ * a snow drift around each base, icicles and door wreaths.
  * Everything is instanced, so 85 houses cost only a handful of draw calls.
  */
 function HouseDetails({ houses }: { houses: House[] }) {
   const frames = useRef<THREE.InstancedMesh>(null);
   const bars = useRef<THREE.InstancedMesh>(null);
   const drifts = useRef<THREE.InstancedMesh>(null);
-  const eaves = useRef<THREE.InstancedMesh>(null);
   const icicles = useRef<THREE.InstancedMesh>(null);
   const wreaths = useRef<THREE.InstancedMesh>(null);
   const bows = useRef<THREE.InstancedMesh>(null);
@@ -265,30 +289,28 @@ function HouseDetails({ houses }: { houses: House[] }) {
         bars.current!.setMatrixAt(bi++, m.copy(base).multiply(local.compose(p.set(w.x, w.y, h.d / 2 + 0.03), q.identity(), s.set(w.w, 0.035, 1))));
       }
       drifts.current!.setMatrixAt(i, m.copy(base).multiply(local.compose(p.set(0, 0.02, 0), q.identity(), s.set(h.w / 2 + 0.55, 0.28, h.d / 2 + 0.55))));
-      eaves.current!.setMatrixAt(i, m.copy(base).multiply(local.compose(p.set(0, h.h + 0.02, h.d / 2 + 0.28), q.setFromEuler(e.set(0.5, 0, 0)), s.set(h.w + 0.55, 0.16, 0.34))));
       const hasIce = r() > 0.35;
       for (let k = 0; k < 6; k++) {
         const len = 0.18 + r() * 0.3;
         icicles.current!.setMatrixAt(ii++, hasIce
-          ? m.copy(base).multiply(local.compose(p.set(-h.w / 2 + (h.w * (k + 0.5)) / 6, h.h - len / 2 - 0.02, h.d / 2 + 0.42), q.setFromEuler(e.set(Math.PI, 0, 0)), s.set(0.05, len, 0.05)))
+          ? m.copy(base).multiply(local.compose(p.set(-h.w / 2 + (h.w * (k + 0.5)) / 6, h.h + 0.04 - len / 2, h.d / 2 + 0.24), q.setFromEuler(e.set(Math.PI, 0, 0)), s.set(0.05, len, 0.05)))
           : hidden);
       }
       const hasWreath = r() > 0.45;
       wreaths.current!.setMatrixAt(i, hasWreath ? m.copy(base).multiply(local.compose(p.set(0, 0.72, h.d / 2 + 0.05), q.identity(), s.set(0.17, 0.17, 0.17))) : hidden);
       bows.current!.setMatrixAt(i, hasWreath ? m.copy(base).multiply(local.compose(p.set(0, 0.57, h.d / 2 + 0.08), q.identity(), s.set(0.06, 0.06, 0.06))) : hidden);
     });
-    for (const ref of [frames, bars, drifts, eaves, icicles, wreaths, bows]) ref.current!.instanceMatrix.needsUpdate = true;
+    for (const ref of [frames, bars, drifts, icicles, wreaths, bows]) ref.current!.instanceMatrix.needsUpdate = true;
   }, [houses]);
 
   return (
     <>
       <instancedMesh ref={frames} args={[undefined, undefined, houses.length * 2]}><planeGeometry /><meshStandardMaterial color="#F1E6CF" roughness={0.8} /></instancedMesh>
       <instancedMesh ref={bars} args={[undefined, undefined, houses.length * 4]}><planeGeometry /><meshStandardMaterial color="#4A3226" roughness={0.8} /></instancedMesh>
-      <instancedMesh ref={drifts} args={[undefined, undefined, houses.length]} receiveShadow><sphereGeometry args={[1, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2]} /><meshStandardMaterial color="#F2F6FC" emissive="#3A4A70" emissiveIntensity={0.3} roughness={1} /></instancedMesh>
-      <instancedMesh ref={eaves} args={[undefined, undefined, houses.length]} castShadow><boxGeometry /><meshStandardMaterial color="#FFFFFF" emissive="#55658F" emissiveIntensity={0.4} roughness={0.9} /></instancedMesh>
-      <instancedMesh ref={icicles} args={[undefined, undefined, icicleCount]}><coneGeometry args={[1, 1, 5]} /><meshStandardMaterial color="#DDF0FF" emissive="#6FA8E8" emissiveIntensity={0.5} roughness={0.15} metalness={0.1} transparent opacity={0.9} /></instancedMesh>
-      <instancedMesh ref={wreaths} args={[undefined, undefined, houses.length]}><torusGeometry args={[1, 0.38, 8, 18]} /><meshStandardMaterial color="#1F5A3E" roughness={0.9} /></instancedMesh>
-      <instancedMesh ref={bows} args={[undefined, undefined, houses.length]}><sphereGeometry args={[1, 8, 6]} /><meshStandardMaterial color="#C8192E" roughness={0.5} /></instancedMesh>
+      <instancedMesh ref={drifts} args={[undefined, undefined, houses.length]} receiveShadow><sphereGeometry args={[1, 32, 12, 0, Math.PI * 2, 0, Math.PI / 2]} /><meshStandardMaterial color="#D5E0F3" emissive="#1A2547" emissiveIntensity={0.25} roughness={1} /></instancedMesh>
+      <instancedMesh ref={icicles} args={[undefined, undefined, icicleCount]}><coneGeometry args={[1, 1, 12]} /><meshStandardMaterial color="#DDF0FF" emissive="#6FA8E8" emissiveIntensity={0.5} roughness={0.15} metalness={0.1} transparent opacity={0.9} /></instancedMesh>
+      <instancedMesh ref={wreaths} args={[undefined, undefined, houses.length]}><torusGeometry args={[1, 0.38, 14, 32]} /><meshStandardMaterial color="#1F5A3E" roughness={0.9} /></instancedMesh>
+      <instancedMesh ref={bows} args={[undefined, undefined, houses.length]}><sphereGeometry args={[1, 16, 12]} /><meshStandardMaterial color="#C8192E" roughness={0.5} /></instancedMesh>
     </>
   );
 }
@@ -307,7 +329,7 @@ function ChimneySmoke({ houses }: { houses: House[] }) {
       const wz = h.z - lx * Math.sin(h.rot) + lz * Math.cos(h.rot);
       for (let k = 0; k < puffs; k++) {
         const i = c * puffs + k;
-        pos.set([wx, heightAt(h.x, h.z) + h.h + h.roofH * 0.6 + 0.5, wz], i * 3);
+        pos.set([wx, heightAt(h.x, h.z) + h.h + h.roofH * 0.9 + 0.5, wz], i * 3);
         seed[i] = k / puffs + c * 0.137;
       }
     });
@@ -344,7 +366,7 @@ function VillageLights({ lamps }: { lamps: { x: number; y: number; z: number }[]
   const near = lamps.filter((l) => Math.abs(l.x - SQUARE.x) < 14);
   return (
     <>
-      <pointLight position={[SQUARE.x, heightAt(SQUARE.x, SQUARE.z) + 3, SQUARE.z + 1]} color="#FFB35A" intensity={60} distance={18} decay={2} />
+      <pointLight position={[SQUARE.x, heightAt(SQUARE.x, SQUARE.z) + 3, SQUARE.z + 1]} color="#FFB35A" intensity={34} distance={18} decay={2} />
       <pointLight position={[24, heightAt(24, -40) + 3, -36]} color="#FFC070" intensity={30} distance={14} decay={2} />
       {near.slice(0, 5).map((l, i) => (
         <pointLight key={i} position={[l.x, l.y + 2.1, l.z]} color="#FFC46B" intensity={12} distance={8} decay={2} />
@@ -354,26 +376,26 @@ function VillageLights({ lamps }: { lamps: { x: number; y: number; z: number }[]
 }
 
 function Church({ position }: { position: [number, number, number] }) {
-  const roof = useMemo(() => roofGeometry(5.2, 4.4, 2.4), []);
+  const roof = useMemo(() => snowRoofGeometry(5.5, 4.9, 2.6), []);
   const glow = glowTex();
   return (
     <group position={position} rotation={[0, -0.5, 0]}>
-      <mesh position={[0, 1.8, 0]}><boxGeometry args={[5, 3.6, 4]} /><meshStandardMaterial color="#D9CDB4" roughness={0.9} /></mesh>
+      <mesh position={[0, 1.8, 0]} castShadow receiveShadow><RoundedBox args={[5, 3.6, 4]} /><meshStandardMaterial color="#D9CDB4" roughness={0.9} /></mesh>
       <mesh geometry={roof} position={[0, 3.6, 0]}><meshStandardMaterial color="#F3F7FD" /></mesh>
       {/* tower */}
-      <mesh position={[0, 4.2, 2.4]}><boxGeometry args={[1.8, 8.4, 1.8]} /><meshStandardMaterial color="#CFC2A6" roughness={0.9} /></mesh>
-      <mesh position={[0, 10.2, 2.4]} rotation={[0, Math.PI / 4, 0]}><coneGeometry args={[1.5, 3.8, 4]} /><meshStandardMaterial color="#2B3A63" flatShading /></mesh>
-      <mesh position={[0, 12.3, 2.4]}><sphereGeometry args={[0.18, 8, 6]} /><meshBasicMaterial color={new THREE.Color('#FFD27A').multiplyScalar(3)} toneMapped={false} /></mesh>
+      <mesh position={[0, 4.2, 2.4]} castShadow receiveShadow><RoundedBox args={[1.8, 8.4, 1.8]} /><meshStandardMaterial color="#CFC2A6" roughness={0.9} /></mesh>
+      <mesh position={[0, 10.2, 2.4]} castShadow><coneGeometry args={[1.35, 3.8, 48]} /><meshStandardMaterial color="#2B3A63" roughness={0.6} /></mesh>
+      <mesh position={[0, 12.3, 2.4]}><sphereGeometry args={[0.18, 20, 14]} /><meshBasicMaterial color={new THREE.Color('#FFD27A').multiplyScalar(2)} toneMapped={false} /></mesh>
       {/* clock + windows */}
-      <mesh position={[0, 6.6, 3.31]}><circleGeometry args={[0.55, 24]} /><meshBasicMaterial color={new THREE.Color('#FFE2A8').multiplyScalar(2.2)} toneMapped={false} /></mesh>
+      <mesh position={[0, 6.6, 3.31]}><circleGeometry args={[0.55, 64]} /><meshBasicMaterial color={new THREE.Color('#FFE2A8').multiplyScalar(1.5)} toneMapped={false} /></mesh>
       <sprite position={[0, 6.6, 3.5]} scale={[3.5, 3.5, 1]}><spriteMaterial map={glow} color="#FFD27A" transparent opacity={0.6} depthWrite={false} blending={THREE.AdditiveBlending} /></sprite>
       {[-1.4, 0, 1.4].map((x) => (
         <mesh key={x} position={[x === 0 ? 2.51 : 2.51, 2.2, x]} rotation={[0, Math.PI / 2, 0]}>
           <planeGeometry args={[0.6, 1.4]} />
-          <meshBasicMaterial color={new THREE.Color('#FFB86B').multiplyScalar(2)} toneMapped={false} />
+          <meshBasicMaterial color={new THREE.Color('#FFB86B').multiplyScalar(1.5)} toneMapped={false} />
         </mesh>
       ))}
-      <mesh position={[0, 1.3, 3.31]}><planeGeometry args={[0.8, 2]} /><meshBasicMaterial color={new THREE.Color('#FFC46B').multiplyScalar(1.8)} toneMapped={false} /></mesh>
+      <mesh position={[0, 1.3, 3.31]}><planeGeometry args={[0.8, 2]} /><meshBasicMaterial color={new THREE.Color('#FFC46B').multiplyScalar(1.4)} toneMapped={false} /></mesh>
     </group>
   );
 }

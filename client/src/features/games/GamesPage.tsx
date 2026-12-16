@@ -19,7 +19,7 @@ export default function GamesPage() {
   const games: Game[] = [
     { to: 'wheel', title: "Santa's Wheel", blurb: 'One free spin every day. What will Santa drop in your stocking?', reward: '10–100 points daily', icon: Gift, from: '#B93643', to2: '#5B1720', status: a && { ready: a.spinReady, text: a.spinReady ? 'Spin ready' : 'Spun today' } },
     { to: 'quiz', title: 'Christmas Quiz', blurb: 'Five festive questions a day. How well do you know Christmas?', reward: '20 points per right answer', icon: Brain, from: '#5B3FA0', to2: '#2A1B52', status: a && { ready: a.quizReady, text: a.quizReady ? 'New round' : 'Played today' } },
-    { to: 'code', title: "Santa's Coding Challenge", blurb: 'Three “what does this print?” riddles for the engineers among the elves.', reward: '30 points per right answer', icon: Code2, from: '#21524A', to2: '#0E2A26', status: a && { ready: a.codeReady, text: a.codeReady ? 'New riddles' : 'Solved today' } },
+    { to: 'code', title: "Santa's Coding Challenge", blurb: 'Five daily code riddles in JavaScript, Node.js, CSS and more, for the engineers among the elves.', reward: '30 points per right answer', icon: Code2, from: '#21524A', to2: '#0E2A26', status: a && { ready: a.codeReady, text: a.codeReady ? 'New riddles' : 'Solved today' } },
     { to: 'memory', title: 'Memory Match', blurb: 'Flip the cards and find all eight festive pairs in as few moves as you can.', reward: 'Up to 60 points · 3 runs a day', icon: Dices, from: '#2B4C7E', to2: '#132544' },
     { to: 'racing', title: 'Reindeer Racing', blurb: 'Leap over presents and snowmen, grab the stars, and run as far as you can.', reward: 'Up to 50 points · 3 runs a day', icon: Flag, from: '#C46A2F', to2: '#5A2C10', status: racing && { ready: racing.rewardedRunsLeft > 0, text: racing.best ? `Best ${racing.best.toLocaleString()} m` : 'Not raced yet' } },
   ];
@@ -43,7 +43,7 @@ export default function GamesPage() {
               <Typography sx={{ fontFamily: fonts.ui, fontSize: 11, fontWeight: 800, letterSpacing: '.2em', color: '#fff' }}>LIVE · MULTIPLAYER</Typography>
             </Box>
             <Typography sx={{ mt: 1.5, fontFamily: fonts.display, fontWeight: 700, fontSize: { xs: 32, md: 44 }, lineHeight: 1.02, color: '#fff' }}>Play together, live</Typography>
-            <Typography sx={{ mt: 1, fontSize: 15.5, color: 'rgba(255,255,255,.85)', maxWidth: 560 }}>Christmas Trivia Live and Reindeer Tug of War: the whole team at once, solo or team vs team, with live reactions.</Typography>
+            <Typography sx={{ mt: 1, fontSize: 15.5, color: 'rgba(255,255,255,.85)', maxWidth: 560 }}>Snowball Showdown in 3D, Christmas Trivia Live and Reindeer Tug of War: the whole team at once, team vs team, with live reactions.</Typography>
           </Box>
           <Box sx={{ position: 'relative', display: 'flex', gap: 1, fontSize: 44 }}>🧠🦌🧝</Box>
           <Box className="go" sx={{ position: 'relative', display: 'flex', alignItems: 'center', gap: 1, px: 3, height: 52, borderRadius: 999, background: colors.goldSoft, color: colors.night, fontFamily: fonts.ui, fontWeight: 800, transition: 'transform .3s' }}>Play live <ArrowRight size={18} /></Box>

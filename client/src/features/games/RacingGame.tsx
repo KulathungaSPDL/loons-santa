@@ -11,11 +11,15 @@ import { useCelebrate, useErrorToast } from '@/hooks/useCelebrate';
 import { colors, fonts } from '@/theme/tokens';
 
 // World units: metres. The server rejects runs faster than 32 m/s, so we cap at 26.
-const PPM = 10;
+// Tuned so a jump always clears an obstacle: ~0.8 s airtime while the reindeer passes an obstacle in ≤0.4 s.
+const PPM = 18; // pixels per metre on screen
 const START_SPEED = 11;
 const MAX_SPEED = 26;
-const GRAVITY = 2600; // px/s²
-const JUMP_V = 900; // px/s
+const GRAVITY = 2400; // px/s²
+const JUMP_V = 950; // px/s
+const AIRTIME = (2 * JUMP_V) / GRAVITY; // seconds
+const JUMP_BUFFER = 0.14; // a press this long before landing still jumps
+const HIT = { back: 22, front: 26, top: 44 }; // runner hitbox around runnerX / ground
 
 type Obstacle = { x: number; kind: 'present' | 'snowman'; w: number; h: number; color: string };
 type Pickup = { x: number; y: number; taken: boolean };
@@ -32,18 +36,20 @@ export default function RacingGame() {
   const [result, setResult] = useState<RacingResult | null>(null);
   const game = useRef({
     session: '', distance: 0, stars: 0, speed: START_SPEED, y: 0, vy: 0, t: 0,
-    obstacles: [] as Obstacle[], pickups: [] as Pickup[], nextObstacle: 30, nextPickup: 18, running: false,
+    obstacles: [] as Obstacle[], pickups: [] as Pickup[], nextObstacle: 30, nextPickup: 18, running: false, jumpQueued: -1,
   });
 
   const jump = useCallback(() => {
     const g = game.current;
-    if (g.running && g.y === 0) g.vy = JUMP_V;
+    if (!g.running) return;
+    if (g.y === 0) g.vy = JUMP_V;
+    else g.jumpQueued = g.t; // remember it: jump the moment we land
   }, []);
 
   async function start() {
     try {
       const { data } = await api.post<{ sessionId: string }>('/games/racing/start');
-      Object.assign(game.current, { session: data.sessionId, distance: 0, stars: 0, speed: START_SPEED, y: 0, vy: 0, t: 0, obstacles: [], pickups: [], nextObstacle: 30, nextPickup: 18, running: true });
+      Object.assign(game.current, { session: data.sessionId, distance: 0, stars: 0, speed: START_SPEED, y: 0, vy: 0, t: 0, obstacles: [], pickups: [], nextObstacle: 30, nextPickup: 18, running: true, jumpQueued: -1 });
       setResult(null);
       setHud({ distance: 0, stars: 0 });
       setPhase('running');
@@ -102,19 +108,25 @@ export default function RacingGame() {
         // jump physics
         g.vy -= GRAVITY * dt;
         g.y = Math.max(0, g.y + g.vy * dt);
-        if (g.y === 0) g.vy = 0;
+        if (g.y === 0) {
+          g.vy = 0;
+          if (g.jumpQueued >= 0 && g.t - g.jumpQueued <= JUMP_BUFFER) g.vy = JUMP_V;
+          g.jumpQueued = -1;
+        }
         // spawn
         if (g.distance >= g.nextObstacle) {
           const kind = Math.random() < 0.55 ? 'present' : 'snowman';
           g.obstacles.push({ x: g.distance + W / PPM, kind, w: kind === 'present' ? 34 : 36, h: kind === 'present' ? 30 + Math.random() * 12 : 56, color: ['#B93643', '#2E6B5E', '#3B5BA5', '#D8AE61'][Math.floor(Math.random() * 4)] });
-          g.nextObstacle = g.distance + 22 + Math.random() * 26 + g.speed * 0.4;
+          // Never closer than a full jump plus room to land and take off again.
+          const minGap = g.speed * AIRTIME * 1.7 + 4;
+          g.nextObstacle = g.distance + Math.max(18, minGap) + Math.random() * 24;
         }
         if (g.distance >= g.nextPickup) {
           g.pickups.push({ x: g.distance + W / PPM, y: Math.random() < 0.5 ? 34 : 120, taken: false });
           g.nextPickup = g.distance + 28 + Math.random() * 30;
         }
         // collisions (in screen space)
-        const rx0 = runnerX - 26, rx1 = runnerX + 30, ry1 = ground - g.y, ry0 = ry1 - 52;
+        const rx0 = runnerX - HIT.back, rx1 = runnerX + HIT.front, ry1 = ground - g.y, ry0 = ry1 - HIT.top;
         for (const o of g.obstacles) {
           const ox = runnerX + (o.x - g.distance) * PPM;
           if (ox + o.w - 6 > rx0 && ox + 6 < rx1 && ground - o.h + 6 < ry1 && ground > ry0) { end(); break; }

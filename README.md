@@ -1,5 +1,5 @@
 # LOONS SANTA 🎅
-*Where Loons Meets Christmas Magic* — the Loons Lab Christmas universe.
+*Where Loons Meets Christmas Magic* — the Loonslab Christmas universe.
 
 See [docs/PLAN.md](docs/PLAN.md) for architecture, design system, assets, phases and risks.
 
@@ -36,10 +36,20 @@ All use the password **`LoonsSanta2026!`** (override with `SEED_PASSWORD`). The 
 | elf@loons.test | Moderator |
 | explorer@loons.test, ivy@, rudy@, snow@ | Employee |
 
-## Deploy (Netlify website + Render backend)
+## Deploy (Netlify + Vercel + Turso, free)
 
-- **Backend → Render** ([render.yaml](render.yaml)): Render → New → Blueprint → this repo. Set `CLIENT_ORIGIN` (the Netlify URL), `ADMIN_EMAIL`, `ADMIN_NAME`, `ADMIN_PASSWORD` (10+ chars). Each start runs `prisma migrate deploy`, adds any missing award categories / shop rewards, and creates the first Super Admin if there isn't one. No demo accounts in production. SQLite lives on a 1 GB persistent disk at `/var/data` (needs Render's paid Starter instance). Run a single instance: live game rooms are in memory.
-- **Website → Netlify** ([netlify.toml](netlify.toml)): import the repo; build settings come from the file. `/api/*` is proxied to the backend (so the login cookie is first-party) and `VITE_LIVE_URL` points live games straight at the backend. If your Render URL differs from `https://loons-santa-api.onrender.com`, update both places in `netlify.toml` (and `client/public/_redirects` for drag-and-drop deploys).
+- **Website:** Netlify ([netlify.toml](netlify.toml)). It forwards `/api/*` to Vercel, so the login cookie stays on the website's address.
+- **API:** Vercel, with Root Directory `server` ([server/vercel.json](server/vercel.json), [server/api/index.js](server/api/index.js)).
+- **Database:** Turso. The Vercel build applies new migrations with [server/scripts/turso-migrate.mjs](server/scripts/turso-migrate.mjs).
+
+| Where | Environment variables |
+|---|---|
+| Vercel (Production only) | `DATABASE_URL` (`libsql://...`), `TURSO_AUTH_TOKEN`, `JWT_ACCESS_SECRET` (32+ characters), `API_PROXY_SECRET`, `TRUST_PROXY=1`, `CLIENT_ORIGIN`, `ADMIN_EMAIL`, `ADMIN_NAME`, `ADMIN_PASSWORD` (10+ characters) |
+| Netlify | `API_PROXY_SECRET` (same value as on Vercel) |
+
+Don't set `NODE_ENV` on Vercel: the build would skip the dev packages it needs. Live multiplayer games need a long-running server, so they are switched off online (`VITE_LIVE_GAMES=off`).
+
+**Changing the schema later:** edit `schema.prisma`, run `npm run db:migrate --workspace server`, commit the new migration and merge to `main`.
 
 ## Phases 3–5 status: every building works
 All features run on the real API and database; points are awarded and checked on the server.

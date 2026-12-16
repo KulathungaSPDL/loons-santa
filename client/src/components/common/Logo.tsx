@@ -1,26 +1,15 @@
 import { Box, Typography } from '@mui/material';
 import { colors, fonts } from '@/theme/tokens';
 
+/** The Loonslab loon on its light tile. Keep in step with client/public/favicon.svg. */
 export function LogoMark({ size = 40 }: { size?: number }) {
   return (
-    <svg width={size} height={size} viewBox="0 0 64 64" aria-hidden>
-      <defs>
-        <radialGradient id="lm-glow" cx="50%" cy="40%" r="60%">
-          <stop offset="0%" stopColor="#E9CF98" stopOpacity=".55" />
-          <stop offset="100%" stopColor="#E9CF98" stopOpacity="0" />
-        </radialGradient>
-        <linearGradient id="lm-gold" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor="#F3DDAA" />
-          <stop offset="100%" stopColor="#C2964A" />
-        </linearGradient>
-      </defs>
-      <circle cx="32" cy="30" r="30" fill="url(#lm-glow)" />
-      <path d="M32 6l4.2 9.6 10.4 1.1-7.8 7 2.2 10.3L32 28.7l-9 5.3 2.2-10.3-7.8-7 10.4-1.1z" fill="url(#lm-gold)" />
-      <path d="M32 26 50 56H14z" fill={colors.pine} stroke="#2E6B5E" strokeWidth="1.2" strokeLinejoin="round" />
-      <path d="M21 46c7 3 15 3 22-2" stroke={colors.gold} strokeWidth="1.6" fill="none" strokeLinecap="round" />
-      <circle cx="27" cy="41" r="2.2" fill={colors.ruby} />
-      <circle cx="38" cy="38" r="2" fill={colors.goldSoft} />
-      <circle cx="33" cy="50" r="2.2" fill={colors.ruby} />
+    <svg width={size} height={size} viewBox="0 0 48 48" aria-hidden style={{ flexShrink: 0 }}>
+      <rect width="48" height="48" rx="11" fill="#F6F0EE" />
+      <g transform="translate(-5.2 -3)">
+        <path d="M47 11.7C43 12.2 36 12.3 32.5 11.7C30.5 11.2 29 10 24 10C16.5 10 11.5 16 11.5 23.5C11.5 29 14.5 32 18.5 35.2C21.5 37.6 23.8 39.5 23.7 41.5C23.6 42.6 22.8 43.2 22.2 44C25.5 43 29.9 39.5 29.9 34.5C29.9 30.5 27.8 27.2 24.8 27.2C21 27.2 19.5 31 16.8 31C15.2 31 14.5 29 14.5 27.6C14.5 25.6 16 25 18 25H23C27 25 29.5 21.5 32 19.3C35.5 16.3 42 14.8 47 11.7Z" fill="#000" />
+        <circle cx="29.6" cy="14.7" r="1" fill="#F6F0EE" />
+      </g>
     </svg>
   );
 }
@@ -37,7 +26,7 @@ export function Logo({ size = 'md', showTagline = false }: { size?: 'sm' | 'md' 
         </Typography>
         {showTagline && (
           <Typography component="span" sx={{ display: 'block', mt: 0.5, fontFamily: fonts.ui, fontSize: '0.62rem', letterSpacing: '0.32em', color: 'text.secondary', textTransform: 'uppercase' }}>
-            by Loons Lab
+            by Loonslab
           </Typography>
         )}
       </Box>
