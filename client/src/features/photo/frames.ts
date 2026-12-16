@@ -73,7 +73,7 @@ export function drawFrame(ctx: CanvasRenderingContext2D, frame: FrameId, caption
     ctx.fillRect(0, 0, W, r.y); ctx.fillRect(0, r.y + r.h, W, H - r.y - r.h); ctx.fillRect(0, 0, r.x, H); ctx.fillRect(r.x + r.w, 0, W - r.x - r.w, H);
     ctx.strokeStyle = 'rgba(0,0,0,.08)'; ctx.lineWidth = 2; ctx.strokeRect(r.x, r.y, r.w, r.h);
     ctx.fillStyle = '#2A2320'; ctx.font = 'italic 700 54px "Playfair Display Variable", Georgia, serif'; ctx.textAlign = 'center';
-    ctx.fillText(caption || 'Merry Christmas from Loons Lab', W / 2, H - 120, W - 120);
+    ctx.fillText(caption || 'Merry Christmas from Loonslab', W / 2, H - 120, W - 120);
     ctx.font = '600 22px "Inter", sans-serif'; ctx.fillStyle = '#B93643';
     ctx.fillText(`LOONS SANTA · ${new Date().getFullYear()}`, W / 2, H - 70);
     ctx.restore();

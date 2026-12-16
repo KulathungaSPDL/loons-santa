@@ -50,7 +50,7 @@ export default function AwardsPage() {
 
   return (
     <FeaturePage
-      overline="Loons Lab · Awards 2026"
+      overline="Loonslab · Awards 2026"
       title="Loons Christmas Awards"
       description="Celebrate the engineers, testers, designers and teammates who made this year ship. One vote per award, and you can change it until voting closes on Christmas Eve."
       tint="#5FB6D9"
@@ -112,7 +112,7 @@ function Terminal({ state, name }: { state?: AwardsState; name: string }) {
   const voted = state?.categories.filter((c) => c.myVote).length ?? 0;
   const handle = name.toLowerCase().replace(/[^a-z0-9]/g, '') || 'you';
   const lines: { text: React.ReactNode; delay: number }[] = [
-    { text: <><Box component="span" sx={{ color: SYN.ok }}>~/loons-lab</Box> <Box component="span" sx={{ color: SYN.punct }}>$</Box> loons awards status <Box component="span" sx={{ color: SYN.prop }}>--year</Box> <Box component="span" sx={{ color: SYN.string }}>2026</Box></>, delay: 0.2 },
+    { text: <><Box component="span" sx={{ color: SYN.ok }}>~/loonslab</Box> <Box component="span" sx={{ color: SYN.punct }}>$</Box> loons awards status <Box component="span" sx={{ color: SYN.prop }}>--year</Box> <Box component="span" sx={{ color: SYN.string }}>2026</Box></>, delay: 0.2 },
     { text: <><Box component="span" sx={{ color: SYN.ok }}>✔</Box> {total} awards across 4 tracks: <Box component="span" sx={{ color: SYN.prop }}>code · ship · craft · culture</Box></>, delay: 0.55 },
     { text: <><Box component="span" sx={{ color: voted === total && total ? SYN.ok : SYN.warn }}>{voted === total && total ? '✔' : '●'}</Box> ballot: <Box component="span" sx={{ color: SYN.string }}>{voted}/{total}</Box> votes committed by <Box component="span" sx={{ color: SYN.keyword }}>@{handle}</Box></>, delay: 0.85 },
     { text: state ? (state.revealed ? <><Box component="span" sx={{ color: SYN.ok }}>★</Box> voting closed: winners released below</> : <Closing at={state.revealAt} />) : 'loading…', delay: 1.15 },
@@ -132,7 +132,7 @@ function Terminal({ state, name }: { state?: AwardsState; name: string }) {
         ))}
         <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 1.75 }}>
           <Typography sx={{ ...mono, fontSize: { xs: 12.5, md: 14 }, color: SYN.ok }}>
-            ~/loons-lab <Box component="span" sx={{ color: SYN.punct }}>$</Box>{' '}
+            ~/loonslab <Box component="span" sx={{ color: SYN.punct }}>$</Box>{' '}
             <Box component="span" className="ls-cursor" sx={{ display: 'inline-block', width: '0.6em', height: '1.1em', verticalAlign: 'text-bottom', background: SYN.ok, animation: 'lsBlink 1.1s steps(1) infinite', '@keyframes lsBlink': { '50%': { opacity: 0 } } }} />
           </Typography>
         </motion.div>

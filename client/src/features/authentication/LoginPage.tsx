@@ -106,7 +106,7 @@ export default function LoginPage() {
           <motion.div initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.9, ease: EASE, delay: 0.1 }}>
             <Box sx={{ display: 'inline-flex', alignItems: 'center', gap: 1, px: 1.5, py: 0.6, borderRadius: 999, border: '1px solid rgba(216,174,97,.35)', background: 'rgba(16,27,53,.45)', backdropFilter: 'blur(10px)' }}>
               <Box sx={{ width: 6, height: 6, borderRadius: '50%', background: colors.gold, boxShadow: `0 0 10px ${colors.gold}` }} className="ls-glow" />
-              <Typography sx={{ fontFamily: fonts.ui, fontSize: 11, fontWeight: 600, letterSpacing: '.24em', color: colors.goldSoft }}>LOONS LAB · CHRISTMAS {new Date().getFullYear()}</Typography>
+              <Typography sx={{ fontFamily: fonts.ui, fontSize: 11, fontWeight: 600, letterSpacing: '.24em', color: colors.goldSoft }}>LOONSLAB · CHRISTMAS {new Date().getFullYear()}</Typography>
             </Box>
             <Typography component="h1" sx={{ mt: 3, fontFamily: fonts.display, fontWeight: 700, fontSize: 'clamp(3rem, 4.6vw, 4.6rem)', lineHeight: 1, color: colors.white, letterSpacing: '-0.01em', textShadow: '0 4px 40px rgba(0,0,0,.45)' }}>
               Where Loons meets

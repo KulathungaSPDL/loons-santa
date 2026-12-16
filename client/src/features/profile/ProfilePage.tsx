@@ -168,7 +168,7 @@ export default function ProfilePage() {
                   </Bauble>
                   <Box sx={{ minWidth: 0 }}>
                     <Typography noWrap sx={{ fontFamily: fonts.display, fontWeight: 700, fontSize: 20, color: colors.white }}>{form.name || me.name}</Typography>
-                    <Typography noWrap sx={{ fontSize: 13, color: 'text.secondary' }}>{subtitle || 'Loons Lab'}</Typography>
+                    <Typography noWrap sx={{ fontSize: 13, color: 'text.secondary' }}>{subtitle || 'Loonslab'}</Typography>
                   </Box>
                 </Box>
                 <Typography sx={{ mt: 2, fontSize: 14.5, fontStyle: form.bio ? 'italic' : 'normal', color: form.bio ? colors.snow : 'text.secondary', lineHeight: 1.6, wordBreak: 'break-word' }}>

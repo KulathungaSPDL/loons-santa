@@ -1,5 +1,5 @@
 # LOONS SANTA 🎅
-*Where Loons Meets Christmas Magic* — the Loons Lab Christmas universe.
+*Where Loons Meets Christmas Magic* — the Loonslab Christmas universe.
 
 See [docs/PLAN.md](docs/PLAN.md) for architecture, design system, assets, phases and risks.
 

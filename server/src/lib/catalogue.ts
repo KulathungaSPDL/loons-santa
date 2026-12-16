@@ -6,7 +6,7 @@ const REWARDS = [
   ['late-start', 'Late-start morning', 'Start two hours later on a day you choose (with your lead’s OK).', 'alarm-clock-off', 900, null],
   ['desk-plant', 'Desk plant', 'A little green friend for your desk.', 'sprout', 500, 15],
   ['team-pizza', 'Team pizza lunch', 'Pizza for your whole team, on Santa.', 'pizza', 2500, 3],
-  ['loons-hoodie', 'Loons Lab hoodie', 'The limited Christmas-edition hoodie.', 'shirt', 1500, 10],
+  ['loons-hoodie', 'Loonslab hoodie', 'The limited Christmas-edition hoodie.', 'shirt', 1500, 10],
   ['charity-gift', 'Gift to charity', 'We donate on your behalf to the children’s charity of the year.', 'heart-handshake', 400, null],
   ['book-voucher', 'Book voucher', 'A voucher for the bookshop of your choice.', 'book-open', 700, 20],
   ['golden-ornament', 'Golden ornament', 'A real golden ornament with your name, for your own tree.', 'gem', 1100, 8],
