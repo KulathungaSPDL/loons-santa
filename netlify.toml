@@ -10,12 +10,12 @@
   NODE_VERSION = "24"
   VITE_LIVE_GAMES = "off"
 
-# The API: replace YOUR-API with your Vercel project's address.
+# The API: this is the Vercel project's public address.
 # Going through Netlify keeps the login cookie on the website's own address.
 # API_PROXY_SECRET must have the same value on Netlify and Vercel.
 [[redirects]]
   from = "/api/*"
-  to = "https://YOUR-API.vercel.app/api/:splat"
+  to = "https://loons-santa-api.vercel.app/api/:splat"
   status = 200
   force = true
   signed = "API_PROXY_SECRET"
