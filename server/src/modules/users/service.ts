@@ -90,8 +90,14 @@ export async function updateEmployee(actor: { userId: string; role: Role }, targ
     throw new HttpError(409, 'EMAIL_TAKEN', 'Someone already uses that email address.');
   }
   const { password, ...fields } = input;
+  // New contact details replace any older copy saved in a running gift exchange (blank = use the employee record).
+  const staleDelivery = {
+    ...(input.address !== undefined && input.address !== target.address && { address: '' }),
+    ...(input.phone !== undefined && input.phone !== target.phone && { phone: '' }),
+  };
   await prisma.$transaction([
     prisma.user.update({ where: { id: targetId }, data: { ...fields, ...(password && { passwordHash: await bcrypt.hash(password, 12) }) } }),
+    ...(Object.keys(staleDelivery).length ? [prisma.secretSantaParticipant.updateMany({ where: { userId: targetId, event: { status: { not: 'REVEALED' } } }, data: staleDelivery })] : []),
     // A new password signs them out everywhere.
     ...(password ? [prisma.refreshToken.updateMany({ where: { userId: targetId, revokedAt: null }, data: { revokedAt: new Date() } })] : []),
   ]);

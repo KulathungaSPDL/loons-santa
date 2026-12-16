@@ -10,6 +10,7 @@ import { PersonAvatar } from '@/components/common/PersonPicker';
 import { USERS_KEY } from '@/services/queryKeys';
 import { colors, fonts } from '@/theme/tokens';
 import { panel } from './AdminOverview';
+import { DrawEveryoneButton } from './DrawEveryoneButton';
 
 const ROLE_STYLE: Record<Role, { fg: string; bg: string }> = {
   EMPLOYEE: { fg: 'rgba(245,235,214,.75)', bg: 'rgba(245,235,214,.07)' },
@@ -32,7 +33,7 @@ function generatePassword() {
 type FormState = { name: string; email: string; password: string; title: string; team: string; role: Role; phone: string; address: string };
 const empty: FormState = { name: '', email: '', password: '', title: '', team: '', role: 'EMPLOYEE', phone: '', address: '' };
 
-/** Admin: the Loons Lab team. Add, edit and remove members, and manage their logins. */
+/** Admin: the Loonslab team. Add, edit and remove members, and manage their logins. */
 export default function EmployeesAdmin() {
   const me = useMe()!;
   const queryClient = useQueryClient();
@@ -76,14 +77,17 @@ export default function EmployeesAdmin() {
   return (
     <Box>
       <Box sx={{ display: 'flex', alignItems: 'flex-end', gap: 2, flexWrap: 'wrap', mb: 3 }}>
-        <Box sx={{ mr: 'auto' }}>
+        <Box sx={{ mr: 'auto', flex: '1 1 320px' }}>
           <Typography sx={{ fontFamily: fonts.ui, fontSize: 12.5, color: 'rgba(245,235,214,.5)' }}>People</Typography>
           <Typography component="h1" sx={{ fontFamily: fonts.display, fontWeight: 700, fontSize: { xs: 32, md: 40 }, color: colors.white, lineHeight: 1.1 }}>Team members</Typography>
           <Typography sx={{ mt: 0.5, color: 'rgba(245,235,214,.6)', fontSize: 14.5, maxWidth: 660 }}>
-            Everyone in Loons Lab. Add people with their login email and password, keep phone and address up to date (used for Secret Santa deliveries), or remove people who have left.
+            Everyone in Loonslab. Add people with their login email and password, keep phone and address up to date (used for Secret Santa deliveries), or remove people who have left.
           </Typography>
         </Box>
-        <Button variant="gold" startIcon={<UserPlus size={17} />} onClick={() => setEditing('new')}>Add employee</Button>
+        <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1.5 }}>
+          <DrawEveryoneButton people={users?.filter((u) => u.isActive) ?? []} />
+          <Button variant="gold" startIcon={<UserPlus size={17} />} onClick={() => setEditing('new')}>Add employee</Button>
+        </Box>
       </Box>
 
       <Box sx={{ ...panel, overflow: 'hidden' }}>

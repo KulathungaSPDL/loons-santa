@@ -1,7 +1,7 @@
 import { randomInt } from 'node:crypto';
 import { Router } from 'express';
 import {
-  AdminDeliverySchema, CreateExchangeSchema, ParticipantDetailsSchema, SetParticipantsSchema,
+  AdminDeliverySchema, CreateExchangeSchema, DrawEveryoneSchema, ParticipantDetailsSchema, SetParticipantsSchema,
   type ExchangeAdminView, type ExchangeStatus, type ExchangeSummary, type MyExchange,
 } from '@loons-santa/shared';
 import { prisma } from '../../db.js';
@@ -43,6 +43,17 @@ export function drawCycle(userIds: string[]) {
   return order.map((giverId, i) => ({ giverId, receiverId: order[(i + 1) % order.length] }));
 }
 
+/** Database steps that replace an exchange's pairs with a fresh random draw. Run them in one transaction. */
+const drawSteps = (eventId: string, userIds: string[]) => [
+  prisma.secretSantaPair.deleteMany({ where: { eventId } }),
+  prisma.secretSantaPair.createMany({ data: drawCycle(userIds).map((p) => ({ ...p, eventId })) }),
+  prisma.secretSantaParticipant.updateMany({ where: { eventId }, data: { revealedAt: null } }),
+  prisma.secretSantaEvent.update({ where: { id: eventId }, data: { status: 'DRAWN', drawnAt: new Date() } }),
+];
+
+const notifyDrawn = (name: string, userIds: string[]) =>
+  Promise.all(userIds.map((id) => notify(id, '🎁 Your Secret Santa mission is ready', `Names for “${name}” have been drawn. Open your gift box to see who you’re surprising!`, '/village/santa-room')));
+
 // ——— Participant ———
 
 /** GET /api/exchange/me → your latest exchange, your wishes, and (once opened) your giftee. */
@@ -58,7 +69,7 @@ exchangeRouter.get('/me', async (req, res) => {
 
   let giftee: MyExchange['giftee'] = null;
   if (mine.revealedAt && e.status !== 'DRAFT') {
-    const pair = await prisma.secretSantaPair.findUnique({ where: { eventId_giverId: { eventId: e.id, giverId: me } }, include: { receiver: { select: { ...personSelect, bio: true, phone: true, address: true } } } });
+    const pair = await prisma.secretSantaPair.findUnique({ where: { eventId_giverId: { eventId: e.id, giverId: me } }, include: { receiver: { select: { ...personSelect, bio: true, email: true, phone: true, address: true } } } });
     if (pair) {
       const r = participants.find((p) => p.userId === pair.receiverId);
       giftee = { ...pair.receiver, wishes: r?.wishes ?? '', address: r?.address || pair.receiver.address, phone: r?.phone || pair.receiver.phone };
@@ -90,7 +101,7 @@ exchangeRouter.post('/:id/open', async (req, res) => {
   const eventId = String(req.params.id);
   const event = await prisma.secretSantaEvent.findUnique({ where: { id: eventId } });
   if (!event || event.status === 'DRAFT') throw new HttpError(409, 'NOT_DRAWN', 'The elves haven’t drawn names yet. Check back soon!');
-  const pair = await prisma.secretSantaPair.findUnique({ where: { eventId_giverId: { eventId, giverId: me } }, include: { receiver: { select: { ...personSelect, bio: true, phone: true, address: true } } } });
+  const pair = await prisma.secretSantaPair.findUnique({ where: { eventId_giverId: { eventId, giverId: me } }, include: { receiver: { select: { ...personSelect, bio: true, email: true, phone: true, address: true } } } });
   if (!pair) throw new HttpError(404, 'NOT_PARTICIPATING', 'You’re not part of this gift exchange.');
   await prisma.secretSantaParticipant.updateMany({ where: { eventId, userId: me, revealedAt: null }, data: { revealedAt: new Date() } });
   const r = await prisma.secretSantaParticipant.findUnique({ where: { eventId_userId: { eventId, userId: pair.receiverId } } });
@@ -177,15 +188,34 @@ admin.post('/events/:id/draw', async (req, res) => {
   if (!e) throw new HttpError(404, 'NOT_FOUND', 'Gift exchange not found.');
   if (e.status !== 'DRAFT') throw new HttpError(409, 'ALREADY_DRAWN', 'Names have already been drawn.');
   if (e.participants.length < 3) throw new HttpError(400, 'TOO_FEW', 'Add at least 3 people so nobody can guess their Santa.');
-  const pairs = drawCycle(e.participants.map((p) => p.userId));
+  const userIds = e.participants.map((p) => p.userId);
+  await prisma.$transaction(drawSteps(e.id, userIds));
+  await notifyDrawn(e.name, userIds);
+  await audit(req.auth!.userId, 'exchange.draw', e.id, { participants: userIds.length });
+  res.json(await summary({ ...e, status: 'DRAWN' }));
+});
+
+/**
+ * POST /api/exchange/admin/draw-everyone { redraw? } → puts every active employee in and draws, in one step.
+ * Uses the latest exchange, or starts a new one if there is none (or the latest is already finished).
+ */
+admin.post('/draw-everyone', async (req, res) => {
+  const { redraw } = DrawEveryoneSchema.parse(req.body ?? {});
+  const userIds = (await prisma.user.findMany({ where: { isActive: true }, select: { id: true } })).map((u) => u.id);
+  if (userIds.length < 3) throw new HttpError(400, 'TOO_FEW', 'Add at least 3 people so nobody can guess their Santa.');
+  const latest = await prisma.secretSantaEvent.findFirst({ orderBy: { createdAt: 'desc' } });
+  if (latest?.status === 'DRAWN' && !redraw) throw new HttpError(409, 'ALREADY_DRAWN', 'Names have already been drawn.');
+  const e = latest && latest.status !== 'REVEALED'
+    ? latest
+    : await prisma.secretSantaEvent.create({ data: { name: `Loons Secret Santa ${new Date().getFullYear()}`, createdById: req.auth!.userId } });
   await prisma.$transaction([
-    prisma.secretSantaPair.deleteMany({ where: { eventId: e.id } }),
-    prisma.secretSantaPair.createMany({ data: pairs.map((p) => ({ ...p, eventId: e.id })) }),
-    prisma.secretSantaParticipant.updateMany({ where: { eventId: e.id }, data: { revealedAt: null } }),
-    prisma.secretSantaEvent.update({ where: { id: e.id }, data: { status: 'DRAWN', drawnAt: new Date() } }),
+    prisma.secretSantaParticipant.deleteMany({ where: { eventId: e.id, userId: { notIn: userIds } } }),
+    // Existing participants keep their wishes and delivery details.
+    ...userIds.map((userId) => prisma.secretSantaParticipant.upsert({ where: { eventId_userId: { eventId: e.id, userId } }, update: {}, create: { eventId: e.id, userId } })),
+    ...drawSteps(e.id, userIds),
   ]);
-  await Promise.all(e.participants.map((p) => notify(p.userId, '🎁 Your Secret Santa mission is ready', `Names for “${e.name}” have been drawn. Open your gift box to see who you’re surprising!`, '/village/santa-room')));
-  await audit(req.auth!.userId, 'exchange.draw', e.id, { participants: pairs.length });
+  await notifyDrawn(e.name, userIds);
+  await audit(req.auth!.userId, 'exchange.draw', e.id, { participants: userIds.length, everyone: true, redraw });
   res.json(await summary({ ...e, status: 'DRAWN' }));
 });
 

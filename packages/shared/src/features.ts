@@ -189,6 +189,8 @@ export const CreateExchangeSchema = z.object({
   exchangeDate: z.iso.date().nullable().default(null),
 });
 export type CreateExchangeInput = z.infer<typeof CreateExchangeSchema>;
+/** One-click draw for the whole team. `redraw` must be set to replace pairs that were already drawn. */
+export const DrawEveryoneSchema = z.object({ redraw: z.boolean().default(false) });
 export const SetParticipantsSchema = z.object({ userIds: z.array(z.string().min(1)).max(500) });
 export const WishesSchema = z.object({ wishes: z.string().trim().max(400, 'Keep your wishes under 400 characters') });
 
@@ -228,7 +230,7 @@ export interface MyExchange {
   myPhone: string;
   opened: boolean;
   /** Your giftee, including where to deliver the gift. */
-  giftee: (PersonSummary & { wishes: string; bio: string; address: string; phone: string }) | null;
+  giftee: (PersonSummary & { wishes: string; bio: string; email: string; address: string; phone: string }) | null;
   mySanta: PersonSummary | null;
 }
 
