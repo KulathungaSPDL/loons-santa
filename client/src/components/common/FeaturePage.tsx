@@ -34,7 +34,7 @@ export const surface = {
 /** Consistent shell for every building page: glow, snow, back link, title block. */
 export function FeaturePage({ overline, title, description, tint, aside, back = { to: '/village', label: 'Village' }, maxWidth = 1200, children }: Props) {
   return (
-    <Box component="main" sx={{ position: 'relative', minHeight: '100svh', overflow: 'hidden', background: `radial-gradient(70% 45% at 75% 0%, ${tint}40 0%, transparent 70%), linear-gradient(180deg, ${colors.nightDeep} 0%, ${colors.night} 50%, #0F1F33 100%)` }}>
+    <Box component="main" sx={{ position: 'relative', minHeight: '100svh', overflow: 'clip', background: `radial-gradient(70% 45% at 75% 0%, ${tint}40 0%, transparent 70%), linear-gradient(180deg, ${colors.nightDeep} 0%, ${colors.night} 50%, #0F1F33 100%)` }}>
       <Snowfall density={0.35} zIndex={0} />
       <Box sx={{ position: 'relative', zIndex: 1, maxWidth, mx: 'auto', px: { xs: 2, md: 4 }, pt: { xs: 10, md: 13 }, pb: { xs: 14, md: 10 } }}>
         <motion.div {...rise()}>

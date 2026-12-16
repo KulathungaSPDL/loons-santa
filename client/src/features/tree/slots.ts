@@ -1,11 +1,21 @@
-import { TREE_TIERS } from '@/features/welcome/GiantTree';
 import { seeded } from '@/utils/random';
 
-/** Half-width of the tree's needles at height y (600×860 design space). */
+/** Magic Tree design space. MagicTree draws in it and ornaments are placed in it. */
+export const TREE_W = 800;
+export const TREE_H = 980;
+export const TREE_CX = TREE_W / 2;
+export interface Tier { top: number; bottom: number; half: number }
+export const TREE_TIERS: Tier[] = Array.from({ length: 7 }, (_, i) => {
+  const bottom = 250 + i * 97;
+  return { top: bottom - 140 - i * 14, bottom, half: 108 + i * 42 };
+});
+
+/** Half-width of the tree's needles at height y. */
 function halfAt(y: number) {
   let half = 0;
   for (const t of TREE_TIERS) {
-    if (y >= t.top + 30 && y <= t.bottom) half = Math.max(half, (t.half * (y - t.top + 40)) / (t.bottom - t.top + 40));
+    // Tiers have concave sides, so they widen slowly and then flare out at the boughs.
+    if (y >= t.top && y <= t.bottom) half = Math.max(half, t.half * ((y - t.top) / (t.bottom - t.top)) ** 1.5);
   }
   return half;
 }
@@ -16,11 +26,11 @@ function halfAt(y: number) {
  */
 export const TREE_SLOTS: { x: number; y: number }[] = (() => {
   const spots: { x: number; y: number }[] = [];
-  for (let y = 196; y <= 730; y += 36) {
-    const half = halfAt(y) * 0.8;
-    const n = Math.max(1, Math.floor((half * 2) / 44));
+  for (let y = 206; y <= 826; y += 48) {
+    const half = halfAt(y) * 0.86;
+    const n = Math.max(1, Math.floor((half * 2) / 56));
     for (let i = 0; i < n; i++) {
-      const x = 300 - half + (half * 2 * (i + 0.5)) / n;
+      const x = TREE_CX - half + (half * 2 * (i + 0.5)) / n;
       spots.push({ x, y: y + ((i % 2) * 10 - 5) });
     }
   }
