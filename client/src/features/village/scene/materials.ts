@@ -2,7 +2,7 @@ import * as THREE from 'three';
 
 /** Shared materials: created once, reused by every building. */
 const std = (color: string, extra: Partial<THREE.MeshStandardMaterialParameters> = {}) =>
-  new THREE.MeshStandardMaterial({ color, roughness: 0.85, metalness: 0, flatShading: true, ...extra });
+  new THREE.MeshStandardMaterial({ color, roughness: 0.78, metalness: 0, ...extra });
 
 export const M = {
   snow: std('#EEF3F9', { roughness: 1 }),
@@ -11,11 +11,12 @@ export const M = {
   woodLight: std('#8A5A3C'),
   stone: std('#8E97AB'),
   dark: std('#1C2338'),
-  gold: std('#D8AE61', { metalness: 0.6, roughness: 0.35, flatShading: false }),
+  gold: std('#D8AE61', { metalness: 0.6, roughness: 0.35 }),
   ruby: std('#B93643'),
   pine: std('#173C37'),
   pineLight: std('#21524A'),
   cream: std('#F5EBD6'),
+  star: std('#F2C869', { metalness: 0.35, roughness: 0.3, emissive: '#FFB83D', emissiveIntensity: 0.85 }),
   window: new THREE.MeshBasicMaterial({ color: new THREE.Color('#FFC46B').multiplyScalar(1.6), toneMapped: false }),
   windowWarm: new THREE.MeshBasicMaterial({ color: new THREE.Color('#FFD98F').multiplyScalar(1.8), toneMapped: false }),
   bulbWhite: new THREE.MeshBasicMaterial({ color: new THREE.Color('#FFF6DA').multiplyScalar(2), toneMapped: false }),

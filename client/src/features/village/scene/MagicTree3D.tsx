@@ -3,108 +3,105 @@ import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { M, starGeometry } from './materials';
 import { Glow } from './Glow';
+import { Present } from './BuildingModels';
+import { firGeometry, firRadiusAt, type FirTier } from './shapes';
 import { seeded } from '@/utils/random';
 
-const TIERS = [
-  { y: 0.9, r: 2.3, h: 2.4 },
-  { y: 2.3, r: 1.85, h: 2.1 },
-  { y: 3.6, r: 1.4, h: 1.8 },
-  { y: 4.7, r: 0.95, h: 1.5 },
+const TIERS: FirTier[] = [
+  { y: 1.35, r: 2.35, h: 1.9 },
+  { y: 2.2, r: 1.98, h: 1.8 },
+  { y: 3.05, r: 1.62, h: 1.7 },
+  { y: 3.85, r: 1.26, h: 1.55 },
+  { y: 4.6, r: 0.92, h: 1.4 },
+  { y: 5.3, r: 0.56, h: 1.2 },
 ];
-const BULB_COLORS = ['#FF4D5E', '#FFCF6B', '#FFF6DA', '#7FE0C2', '#FF9F43'];
+const TOP = 5.9;
+const BULB_COLORS = ['#FF5A66', '#FFCF7A', '#FFF1D0', '#7FE0C2', '#8FC2FF'];
+const BAUBLES = ['#B93643', '#D8AE61', '#E9EEF7', '#3B5BA5'];
+const fir = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, side: THREE.DoubleSide });
+const bauble = new THREE.MeshStandardMaterial({ roughness: 0.18, metalness: 0.55 });
 
-/** Central Magic Tree: stacked cones + instanced twinkling bulbs + spinning star. */
+/** Evenly spaced spots on a spiral down the tree, resting on the boughs. */
+function spiral(count: number, turns: number, offset: number, lift: number) {
+  return Array.from({ length: count }, (_, i) => {
+    const k = Math.sqrt((i + 0.5) / count); // more of them lower down, where the tree is wider
+    const y = TOP - 0.35 - k * 5.1;
+    const a = k * Math.PI * 2 * turns + offset;
+    const r = firRadiusAt(TIERS, y) + lift;
+    return new THREE.Vector3(Math.cos(a) * r, y, Math.sin(a) * r);
+  });
+}
+
+/** Central Magic Tree: one smooth snowy fir, spiral lights, glass baubles and a star. */
 export function MagicTree3D({ hovered }: { hovered: boolean }) {
   const bulbs = useRef<THREE.InstancedMesh>(null);
+  const balls = useRef<THREE.InstancedMesh>(null);
   const star = useRef<THREE.Group>(null);
-  const starGeo = useMemo(() => starGeometry(0.5, 0.22, 0.16), []);
+  const starGeo = useMemo(() => starGeometry(0.5, 0.22, 0.14), []);
+  const treeGeo = useMemo(() => firGeometry(TIERS, { segments: 132, rings: 14, boughs: 15, snow: 0.42 }), []);
 
-  const points = useMemo(() => {
+  const lights = useMemo(() => {
     const rnd = seeded(21);
-    const out: { p: THREE.Vector3; c: THREE.Color; phase: number }[] = [];
-    TIERS.forEach((t) => {
-      const n = Math.round(t.r * 16);
-      for (let i = 0; i < n; i++) {
-        const k = rnd(); // height along tier
-        const yLocal = -t.h / 2 + k * t.h * 0.85;
-        const radius = t.r * (1 - (yLocal + t.h / 2) / t.h) + 0.05;
-        const a = rnd() * Math.PI * 2;
-        out.push({
-          p: new THREE.Vector3(Math.cos(a) * radius, t.y + yLocal, Math.sin(a) * radius),
-          c: new THREE.Color(BULB_COLORS[i % BULB_COLORS.length]),
-          phase: rnd() * Math.PI * 2,
-        });
-      }
-    });
-    return out;
+    return spiral(150, 9, 0, 0.05).map((p, i) => ({ p, c: new THREE.Color(BULB_COLORS[i % BULB_COLORS.length]), phase: rnd() * Math.PI * 2 }));
   }, []);
+  const ornaments = useMemo(() => spiral(46, 5.5, 1.2, 0.02), []);
 
   useLayoutEffect(() => {
     const m = new THREE.Matrix4();
-    points.forEach((pt, i) => {
-      m.makeTranslation(pt.p.x, pt.p.y, pt.p.z);
-      bulbs.current!.setMatrixAt(i, m);
-      bulbs.current!.setColorAt(i, pt.c.clone().multiplyScalar(1.6));
+    lights.forEach((l, i) => {
+      bulbs.current!.setMatrixAt(i, m.makeTranslation(l.p));
+      bulbs.current!.setColorAt(i, l.c);
+    });
+    const c = new THREE.Color();
+    ornaments.forEach((p, i) => {
+      m.makeScale(1, 1, 1).setPosition(p.x, p.y - 0.06, p.z);
+      balls.current!.setMatrixAt(i, m);
+      balls.current!.setColorAt(i, c.set(BAUBLES[i % BAUBLES.length]));
     });
     bulbs.current!.instanceMatrix.needsUpdate = true;
-    bulbs.current!.instanceColor!.needsUpdate = true;
-  }, [points]);
+    balls.current!.instanceMatrix.needsUpdate = true;
+    balls.current!.instanceColor!.needsUpdate = true;
+  }, [lights, ornaments]);
 
   const tmp = useMemo(() => new THREE.Color(), []);
-  useFrame(({ clock }) => {
+  const boost = useRef(1.5);
+  useFrame(({ clock }, dt) => {
     const t = clock.elapsedTime;
     if (star.current) {
-      star.current.rotation.y = t * 0.8;
-      star.current.position.y = 6.15 + Math.sin(t * 1.5) * 0.06;
+      star.current.rotation.y = Math.sin(t * 0.5) * 0.55; // sways, so it never turns edge-on
+      star.current.position.y = TOP + 0.42 + Math.sin(t * 1.2) * 0.03;
     }
     const mesh = bulbs.current;
-    if (!mesh) return;
-    const boost = hovered ? 2.2 : 1.5;
-    for (let i = 0; i < points.length; i += 1) {
-      const k = 0.55 + 0.45 * Math.sin(t * 2.2 + points[i].phase);
-      tmp.copy(points[i].c).multiplyScalar(k * boost);
-      mesh.setColorAt(i, tmp);
+    if (!mesh?.instanceColor) return;
+    boost.current = THREE.MathUtils.damp(boost.current, hovered ? 2.6 : 1.7, 5, dt);
+    for (let i = 0; i < lights.length; i++) {
+      const k = 0.65 + 0.35 * Math.sin(t * 1.5 + lights[i].phase);
+      mesh.setColorAt(i, tmp.copy(lights[i].c).multiplyScalar(k * boost.current));
     }
-    mesh.instanceColor!.needsUpdate = true;
+    mesh.instanceColor.needsUpdate = true;
   });
 
   return (
     <group>
-      <mesh material={M.wood} position={[0, 0.3, 0]}><cylinderGeometry args={[0.28, 0.36, 0.7, 8]} /></mesh>
-      {TIERS.map((t, i) => (
-        <group key={i}>
-          <mesh material={i % 2 ? M.pineLight : M.pine} position={[0, t.y, 0]}><coneGeometry args={[t.r, t.h, 9]} /></mesh>
-          <mesh material={M.snow} position={[0, t.y - t.h / 2 + 0.04, 0]}><torusGeometry args={[t.r * 0.96, 0.09, 4, 18]} /></mesh>
-        </group>
-      ))}
-      {/* garland spiral */}
-      <mesh material={M.gold} position={[0, 0, 0]}>
-        <tubeGeometry args={[new THREE.CatmullRomCurve3(Array.from({ length: 60 }, (_, i) => {
-          const k = i / 59;
-          const y = 0.4 + k * 5.0;
-          const r = TIERS.reduce((best, t) => {
-            const rel = (y - (t.y - t.h / 2)) / t.h;
-            return rel >= 0 && rel <= 1 ? Math.max(best, t.r * (1 - rel)) : best;
-          }, 0.2) + 0.04;
-          return new THREE.Vector3(Math.cos(k * Math.PI * 7) * r, y, Math.sin(k * Math.PI * 7) * r);
-        })), 120, 0.035, 4, false]} />
-      </mesh>
-      <instancedMesh ref={bulbs} args={[undefined, undefined, points.length]}>
-        <sphereGeometry args={[0.08, 6, 6]} />
+      <mesh material={M.wood} position={[0, 0.3, 0]}><cylinderGeometry args={[0.26, 0.36, 0.8, 24]} /></mesh>
+      <mesh geometry={treeGeo} material={fir} />
+      <instancedMesh ref={balls} args={[undefined, bauble, ornaments.length]}><sphereGeometry args={[0.095, 20, 14]} /></instancedMesh>
+      <instancedMesh ref={bulbs} args={[undefined, undefined, lights.length]}>
+        <sphereGeometry args={[0.042, 10, 8]} />
         <meshBasicMaterial toneMapped={false} />
       </instancedMesh>
-      <group ref={star} position={[0, 6.15, 0]}>
-        <mesh geometry={starGeo} material={M.bulbGold} />
-        <Glow size={hovered ? 4 : 3} opacity={0.7} color="#FFD27A" />
+      <group ref={star} position={[0, TOP + 0.42, 0]}>
+        <mesh geometry={starGeo} material={M.star} />
+        <Glow size={hovered ? 3.4 : 2.6} opacity={0.45} color="#FFD27A" />
       </group>
-      <Glow position={[0, 3, 0]} size={hovered ? 11 : 9} opacity={hovered ? 0.22 : 0.14} color="#FFB547" />
-      <pointLight position={[0, 3.5, 0]} color="#FFC46B" intensity={hovered ? 60 : 38} distance={18} decay={2} />
-      {/* presents under the tree */}
-      {[[1.3, 0.8, '#B93643'], [-1.2, 1.0, '#D8AE61'], [0.2, 1.6, '#2E6B5E'], [-0.6, -1.5, '#3A4F80'], [1.4, -1, '#B93643']].map(([x, z, c], i) => (
-        <mesh key={i} material={new THREE.MeshStandardMaterial({ color: c as string, flatShading: true })} position={[x as number, 0.22, z as number]} rotation={[0, i, 0]}>
-          <boxGeometry args={[0.44, 0.44, 0.44]} />
-        </mesh>
-      ))}
+      <Glow position={[0, 2.8, 0]} size={hovered ? 11 : 9.5} opacity={hovered ? 0.2 : 0.12} color="#FFB547" />
+      <pointLight position={[0, 1.2, 3]} color="#FFC784" intensity={hovered ? 24 : 15} distance={12} decay={2} />
+      <Present position={[1.75, 0, 1.6]} color="#B93643" size={0.55} rot={0.4} />
+      <Present position={[-1.7, 0, 1.75]} color="#2B4C7E" ribbon="#F5EBD6" size={0.6} rot={-0.3} />
+      <Present position={[0.7, 0, 2.3]} color="#D8AE61" ribbon="#B93643" size={0.4} rot={0.15} />
+      <Present position={[-0.75, 0, 2.35]} color="#2E6B5E" size={0.44} rot={-0.6} />
+      <Present position={[-1.9, 0, -1.4]} color="#B93643" size={0.5} rot={0.8} />
+      <Present position={[1.8, 0, -1.5]} color="#2E6B5E" ribbon="#F5EBD6" size={0.5} rot={0.2} />
     </group>
   );
 }

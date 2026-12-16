@@ -1,7 +1,8 @@
 import { Suspense } from 'react';
 import { Canvas } from '@react-three/fiber';
 import { AdaptiveDpr, PerformanceMonitor } from '@react-three/drei';
-import { Bloom, BrightnessContrast, EffectComposer, HueSaturation, Vignette } from '@react-three/postprocessing';
+import { Bloom, EffectComposer, ToneMapping, Vignette } from '@react-three/postprocessing';
+import { ToneMappingMode } from 'postprocessing';
 import { useState } from 'react';
 import { Environment } from './Environment';
 import { CameraRig } from './CameraRig';
@@ -29,19 +30,21 @@ export const LABEL_HEIGHT: Record<string, number> = { 'santa-room': 4, games: 3.
 
 export default function VillageCanvas({ reduced, labels }: { reduced: boolean; labels: LabelRefs }) {
   const { hovered } = useVillage();
-  const [lowPower, setLowPower] = useState(false);
+  // 2 = full quality, 1 = standard resolution, 0 = no shadows or effects. Steps down only if frames drop.
+  const [quality, setQuality] = useState(2);
+  const lowPower = quality === 0;
   const tree = BUILDINGS.find((b) => b.id === 'christmas-tree')!;
 
   return (
     <Canvas
-      shadows={lowPower ? false : 'soft'}
-      dpr={[1, 1.6]}
-      camera={{ position: [0, 12, 30], fov: 48, near: 0.5, far: 700 }}
-      gl={{ antialias: false, powerPreference: 'high-performance', stencil: false }}
+      shadows={!lowPower}
+      dpr={quality === 2 ? [1, 2] : 1}
+      camera={{ position: [-5, 17, 36], fov: 42, near: 1, far: 700 }}
+      gl={{ antialias: true, powerPreference: 'high-performance', stencil: false }}
       style={{ position: 'absolute', inset: 0, touchAction: 'none' }}
       aria-label="Interactive 3D Christmas village"
     >
-      <PerformanceMonitor onDecline={() => setLowPower(true)} />
+      <PerformanceMonitor onDecline={() => setQuality((q) => Math.max(0, q - 1))} />
       <AdaptiveDpr pixelated={false} />
       <Suspense fallback={null}>
         <Environment lowPower={lowPower} />
@@ -57,11 +60,10 @@ export default function VillageCanvas({ reduced, labels }: { reduced: boolean; l
       <CameraRig reduced={reduced} />
       <LabelProjector labels={labels} heights={LABEL_HEIGHT} />
       {!lowPower && (
-        <EffectComposer multisampling={0} enableNormalPass={false}>
-          <Bloom mipmapBlur intensity={1.2} luminanceThreshold={0.8} luminanceSmoothing={0.25} radius={0.75} />
-          <HueSaturation saturation={0.12} />
-          <BrightnessContrast brightness={-0.02} contrast={0.15} />
-          <Vignette offset={0.28} darkness={0.75} eskil={false} />
+        <EffectComposer multisampling={4} enableNormalPass={false}>
+          <Bloom mipmapBlur intensity={0.55} luminanceThreshold={1} luminanceSmoothing={0.3} radius={0.7} />
+          <Vignette offset={0.3} darkness={0.5} eskil={false} />
+          <ToneMapping mode={ToneMappingMode.ACES_FILMIC} />
         </EffectComposer>
       )}
     </Canvas>
