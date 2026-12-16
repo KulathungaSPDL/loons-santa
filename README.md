@@ -36,22 +36,20 @@ All use the password **`LoonsSanta2026!`** (override with `SEED_PASSWORD`). The 
 | elf@loons.test | Moderator |
 | explorer@loons.test, ivy@, rudy@, snow@ | Employee |
 
-## Deploy on Netlify (website + API + database, free)
+## Deploy (Netlify + Vercel + Turso, free)
 
-Everything runs on Netlify ([netlify.toml](netlify.toml)): the website and the API as one Netlify Function ([netlify/functions/api.mts](netlify/functions/api.mts), the same Express app). Data lives in Postgres: **Netlify DB** (sets `NETLIFY_DB_URL`, credit-based Netlify plans) or any Postgres such as a free **Neon** database (set `DATABASE_URL`).
+- **Website:** Netlify ([netlify.toml](netlify.toml)). It forwards `/api/*` to Vercel, so the login cookie stays on the website's address.
+- **API:** Vercel, with Root Directory `server` ([server/vercel.json](server/vercel.json), [server/api/index.js](server/api/index.js)).
+- **Database:** Turso. The Vercel build applies new migrations with [server/scripts/turso-migrate.mjs](server/scripts/turso-migrate.mjs).
 
-1. Netlify → Add new site → Import from GitHub → this repo. Build settings come from 
-etlify.toml.
-2. Add a database: Netlify **Data & Storage → Database** if your plan has it, otherwise create a free project at neon.tech and add its connection string as the site variable `DATABASE_URL`.
-3. Site → Environment variables: ADMIN_EMAIL, ADMIN_NAME, ADMIN_PASSWORD (10+ chars). Redeploy.
-4. Log in with that admin and add people under Admin → Employees.
+| Where | Environment variables |
+|---|---|
+| Vercel (Production only) | `DATABASE_URL` (`libsql://...`), `TURSO_AUTH_TOKEN`, `JWT_ACCESS_SECRET` (32+ characters), `API_PROXY_SECRET`, `TRUST_PROXY=1`, `CLIENT_ORIGIN`, `ADMIN_EMAIL`, `ADMIN_NAME`, `ADMIN_PASSWORD` (10+ characters) |
+| Netlify | `API_PROXY_SECRET` (same value as on Vercel) |
 
-The build (
-pm run build:netlify) writes server/prisma/postgres/schema.prisma from the main schema, generates the Postgres client and runs prisma migrate deploy. The login secret is derived from the database URL unless JWT_ACCESS_SECRET is set. Live multiplayer games need a long-running server, so the Netlify build switches them off (VITE_LIVE_GAMES=off). Locally nothing changes: SQLite + demo data.
+Don't set `NODE_ENV` on Vercel: the build would skip the dev packages it needs. Live multiplayer games need a long-running server, so they are switched off online (`VITE_LIVE_GAMES=off`).
 
-**Changing the schema later:** edit schema.prisma, run 
-pm run db:migrate (SQLite) and add a matching Postgres migration under server/prisma/postgres/migrations/ (
-px prisma migrate diff --config prisma.netlify.config.ts --from-config-datasource --to-schema prisma/postgres/schema.prisma --script against a Postgres URL).
+**Changing the schema later:** edit `schema.prisma`, run `npm run db:migrate --workspace server`, commit the new migration and merge to `main`.
 
 ## Phases 3–5 status: every building works
 All features run on the real API and database; points are awarded and checked on the server.

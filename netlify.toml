@@ -1,27 +1,24 @@
-# Loons Santa on Netlify: website + API (Netlify Function) + database (Netlify DB / Postgres).
-# Live multiplayer games need a long-running server, so they're switched off on Netlify.
+# Loons Santa website on Netlify. The API runs on Vercel (server/vercel.json) with a Turso database.
+# Live multiplayer games need a long-running server, so they're switched off online.
 
 [build]
   base = "."
   command = "npm run build:netlify"
   publish = "client/dist"
-  functions = "netlify/functions"
 
 [build.environment]
   NODE_VERSION = "24"
   VITE_LIVE_GAMES = "off"
 
-[functions]
-  node_bundler = "esbuild"
-  # The local-only SQLite driver is never loaded on Netlify; keep it out of the bundle.
-  external_node_modules = ["better-sqlite3"]
-
-# The API: every /api/* request runs the "api" function.
+# The API: replace YOUR-API with your Vercel project's address.
+# Going through Netlify keeps the login cookie on the website's own address.
+# API_PROXY_SECRET must have the same value on Netlify and Vercel.
 [[redirects]]
   from = "/api/*"
-  to = "/.netlify/functions/api/:splat"
+  to = "https://YOUR-API.vercel.app/api/:splat"
   status = 200
   force = true
+  signed = "API_PROXY_SECRET"
 
 # Single-page app: every other route (/village, /admin, …) serves index.html.
 [[redirects]]
