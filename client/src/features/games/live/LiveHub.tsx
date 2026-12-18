@@ -2,15 +2,16 @@ import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Box, Button, ButtonBase, CircularProgress, TextField, Typography } from '@mui/material';
 import { motion } from 'framer-motion';
-import { ArrowRight, Brain, Drama, Siren, KeyRound, Radio, Snowflake, Swords, Users, UsersRound } from 'lucide-react';
-import { LIVE_TEAMS, type LiveGame, type LiveRoomSummary } from '@loons-santa/shared';
+import { ArrowRight, Brain, Car, Drama, Siren, KeyRound, Radio, Snowflake, Swords, Users, UsersRound } from 'lucide-react';
+import { LIVE_GAME_NAMES, LIVE_TEAMS, type LiveGame, type LiveRoomSummary } from '@loons-santa/shared';
 import { FeaturePage, rise, surface } from '@/components/common/FeaturePage';
 import { LIVE_GAMES_ENABLED, request } from '@/services/realtime';
-import { LiveOffline } from './LiveOffline';
+import { LiveOffline, LiveWaking } from './LiveOffline';
+import { useLiveConnected } from './useLiveRoom';
 import { useErrorToast } from '@/hooks/useCelebrate';
 import { colors, fonts } from '@/theme/tokens';
 
-const GAME_TITLES: Record<LiveGame, string> = { trivia: 'Christmas Trivia Live', tug: 'Reindeer Tug of War', snow: 'Snowball Showdown', quest: 'Aurora Vault Quest', imposter: 'Imposter Elf', saboteur: 'Workshop Saboteur' };
+const GAME_TITLES = LIVE_GAME_NAMES;
 
 export default function LiveHubPage() {
   return LIVE_GAMES_ENABLED ? <LiveHub /> : <LiveOffline />;
@@ -20,6 +21,7 @@ export default function LiveHubPage() {
 function LiveHub() {
   const navigate = useNavigate();
   const showError = useErrorToast();
+  const connected = useLiveConnected();
   const [code, setCode] = useState('');
   const [rooms, setRooms] = useState<LiveRoomSummary[]>([]);
   const [busy, setBusy] = useState<string | null>(null);
@@ -34,25 +36,29 @@ function LiveHub() {
   const [sabCount, setSabCount] = useState(1);
   const [sabTasks, setSabTasks] = useState(5);
   const [sabTalk, setSabTalk] = useState(45);
+  const [kartLaps, setKartLaps] = useState(3);
 
   useEffect(() => {
+    if (!connected) return; // requests made while the server wakes would only time out
     let alive = true;
     const load = () => request<{ rooms: LiveRoomSummary[] }>('live:rooms').then((r) => alive && setRooms(r.rooms)).catch(() => {});
     load();
     const t = setInterval(load, 4000);
     return () => { alive = false; clearInterval(t); };
-  }, []);
+  }, [connected]);
 
   const host = async (game: LiveGame) => {
     setBusy(game);
     try {
-      const r = await request<{ code: string }>('live:create', game === 'trivia' ? { game, mode: triviaMode, teamCount, questionCount } : game === 'snow' ? { game, durationSec } : game === 'quest' ? { game, teamCount: questTeams, minutes: questMinutes } : game === 'imposter' ? { game, rounds: impRounds, imposters: impCount } : game === 'saboteur' ? { game, saboteurs: sabCount, tasks: sabTasks, discussSec: sabTalk } : { game });
+      const r = await request<{ code: string }>('live:create', game === 'trivia' ? { game, mode: triviaMode, teamCount, questionCount } : game === 'snow' ? { game, durationSec } : game === 'quest' ? { game, teamCount: questTeams, minutes: questMinutes } : game === 'imposter' ? { game, rounds: impRounds, imposters: impCount } : game === 'saboteur' ? { game, saboteurs: sabCount, tasks: sabTasks, discussSec: sabTalk } : game === 'kart' ? { game, laps: kartLaps } : { game });
       navigate(r.code);
     } catch (e) { showError(e); setBusy(null); }
   };
 
   return (
     <FeaturePage overline="Game Arcade · Live" title="Play together, live" description="Real-time games for the whole team, 15, 30, even 60 Loons at once. Host on the big screen, everyone plays from their own laptop or phone." tint="#B93643" back={{ to: '/village/games', label: 'Arcade' }} maxWidth={1180}>
+      {!connected && <LiveWaking />}
+
       {/* Join with a code */}
       <motion.div {...rise(0.05)}>
         <Box component="form" onSubmit={(e) => { e.preventDefault(); if (code.length === 4) navigate(code.toUpperCase()); }}
@@ -60,6 +66,19 @@ function LiveHub() {
           <Typography sx={{ fontFamily: fonts.display, fontWeight: 700, fontSize: 24, color: colors.white, mr: 'auto' }}>Got a room code?</Typography>
           <TextField value={code} onChange={(e) => setCode(e.target.value.replace(/[^a-z]/gi, '').slice(0, 4).toUpperCase())} placeholder="ABCD" inputProps={{ 'aria-label': 'Room code', style: { textAlign: 'center', letterSpacing: '.4em', fontFamily: fonts.ui, fontWeight: 800, fontSize: 22 } }} sx={{ width: 170 }} />
           <Button type="submit" variant="gold" disabled={code.length !== 4} endIcon={<ArrowRight size={18} />} sx={{ minHeight: 52 }}>Join</Button>
+        </Box>
+      </motion.div>
+
+      {/* Elf Kart Rally: the 3D racing game */}
+      <motion.div {...rise(0.052)}>
+        <Box sx={{ mb: 2.5 }}>
+          <GameCard tint="#E0782F" tint2="#3A1708" icon={<Car size={30} color="#fff" />} title="Elf Kart Rally" tag="3D kart race · everyone for themselves · up to 60"
+            blurb="Race elf go-karts round a snowy valley: slippery snow, sticky mud, heavy sand, a bumpy rock garden and fast roads. Dodge snowmen, logs and boulders, pass every checkpoint, grab gifts and hit the boost pads. Get close to a rival and the HIT button lights up: bump them into a spin! First across the line wins.">
+            <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 2 }}>
+              <Seg label="Laps" value={String(kartLaps)} options={[['1', '1 · quick'], ['2', '2'], ['3', '3 · full race']]} onChange={(v) => setKartLaps(Number(v))} />
+              <Button variant="gold" size="large" onClick={() => host('kart')} disabled={!!busy || !connected} startIcon={busy === 'kart' ? <CircularProgress size={16} sx={{ color: colors.night }} /> : <Radio size={18} />} sx={{ ml: { md: 'auto' } }}>Host a kart race</Button>
+            </Box>
+          </GameCard>
         </Box>
       </motion.div>
 
@@ -72,7 +91,7 @@ function LiveHub() {
               <Seg label="Saboteurs" value={String(sabCount)} options={[['1', '1'], ['2', '2 (7+ players)']]} onChange={(v) => setSabCount(Number(v))} />
               <Seg label="Jobs each" value={String(sabTasks)} options={[['4', '4 · quick'], ['5', '5'], ['6', '6']]} onChange={(v) => setSabTasks(Number(v))} />
               <Seg label="Meetings" value={String(sabTalk)} options={[['30', '30s talk'], ['45', '45s'], ['60', '60s']]} onChange={(v) => setSabTalk(Number(v))} />
-              <Button variant="gold" size="large" onClick={() => host('saboteur')} disabled={!!busy} startIcon={busy === 'saboteur' ? <CircularProgress size={16} sx={{ color: colors.night }} /> : <Radio size={18} />} sx={{ ml: { md: 'auto' } }}>Host Workshop Saboteur</Button>
+              <Button variant="gold" size="large" onClick={() => host('saboteur')} disabled={!!busy || !connected} startIcon={busy === 'saboteur' ? <CircularProgress size={16} sx={{ color: colors.night }} /> : <Radio size={18} />} sx={{ ml: { md: 'auto' } }}>Host Workshop Saboteur</Button>
             </Box>
           </GameCard>
         </Box>
@@ -86,7 +105,7 @@ function LiveHub() {
             <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 2 }}>
               <Seg label="Rounds" value={String(impRounds)} options={[['3', '3 · quick'], ['5', '5'], ['7', '7 · long']]} onChange={(v) => setImpRounds(Number(v))} />
               <Seg label="Imposters" value={String(impCount)} options={[['1', '1'], ['2', '2 (6+ players)']]} onChange={(v) => setImpCount(Number(v))} />
-              <Button variant="gold" size="large" onClick={() => host('imposter')} disabled={!!busy} startIcon={busy === 'imposter' ? <CircularProgress size={16} sx={{ color: colors.night }} /> : <Radio size={18} />} sx={{ ml: { md: 'auto' } }}>Host Imposter Elf</Button>
+              <Button variant="gold" size="large" onClick={() => host('imposter')} disabled={!!busy || !connected} startIcon={busy === 'imposter' ? <CircularProgress size={16} sx={{ color: colors.night }} /> : <Radio size={18} />} sx={{ ml: { md: 'auto' } }}>Host Imposter Elf</Button>
             </Box>
           </GameCard>
         </Box>
@@ -100,7 +119,7 @@ function LiveHub() {
             <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 2 }}>
               <Seg label="Teams" value={String(questTeams)} options={[['1', 'Co-op vs clock'], ...[2, 3, 4].map((n) => [String(n), LIVE_TEAMS.slice(0, n).map((t) => t.emoji).join(' ')])]} onChange={(v) => setQuestTeams(Number(v))} />
               <Seg label="Time" value={String(questMinutes)} options={[['15', '15 min'], ['20', '20 min'], ['30', '30 min']]} onChange={(v) => setQuestMinutes(Number(v))} />
-              <Button variant="gold" size="large" onClick={() => host('quest')} disabled={!!busy} startIcon={busy === 'quest' ? <CircularProgress size={16} sx={{ color: colors.night }} /> : <Radio size={18} />} sx={{ ml: { md: 'auto' } }}>Host a quest</Button>
+              <Button variant="gold" size="large" onClick={() => host('quest')} disabled={!!busy || !connected} startIcon={busy === 'quest' ? <CircularProgress size={16} sx={{ color: colors.night }} /> : <Radio size={18} />} sx={{ ml: { md: 'auto' } }}>Host a quest</Button>
             </Box>
           </GameCard>
         </Box>
@@ -118,7 +137,7 @@ function LiveHub() {
                 ))}
               </Box>
               <Seg label="Match" value={String(durationSec)} options={[['90', '1½ min'], ['120', '2 min'], ['180', '3 min']]} onChange={(v) => setDurationSec(Number(v))} />
-              <Button variant="gold" size="large" onClick={() => host('snow')} disabled={!!busy} startIcon={busy === 'snow' ? <CircularProgress size={16} sx={{ color: colors.night }} /> : <Radio size={18} />} sx={{ ml: { md: 'auto' } }}>Host a snowball fight</Button>
+              <Button variant="gold" size="large" onClick={() => host('snow')} disabled={!!busy || !connected} startIcon={busy === 'snow' ? <CircularProgress size={16} sx={{ color: colors.night }} /> : <Radio size={18} />} sx={{ ml: { md: 'auto' } }}>Host a snowball fight</Button>
             </Box>
           </GameCard>
         </Box>
@@ -135,7 +154,7 @@ function LiveHub() {
                 <Seg label="Teams" value={String(teamCount)} options={[2, 3, 4].map((n) => [String(n), LIVE_TEAMS.slice(0, n).map((t) => t.emoji).join(' ')])} onChange={(v) => setTeamCount(Number(v))} />
               )}
               <Seg label="Questions" value={String(questionCount)} options={[['5', '5 · quick'], ['10', '10'], ['15', '15 · epic']]} onChange={(v) => setQuestionCount(Number(v))} />
-              <Button variant="gold" size="large" onClick={() => host('trivia')} disabled={!!busy} startIcon={busy === 'trivia' ? <CircularProgress size={16} sx={{ color: colors.night }} /> : <Radio size={18} />} sx={{ mt: 0.5 }}>Host a trivia room</Button>
+              <Button variant="gold" size="large" onClick={() => host('trivia')} disabled={!!busy || !connected} startIcon={busy === 'trivia' ? <CircularProgress size={16} sx={{ color: colors.night }} /> : <Radio size={18} />} sx={{ mt: 0.5 }}>Host a trivia room</Button>
             </Box>
           </GameCard>
         </motion.div>
@@ -152,7 +171,7 @@ function LiveHub() {
                 </Box>
               ))}
             </Box>
-            <Button variant="gold" size="large" fullWidth onClick={() => host('tug')} disabled={!!busy} startIcon={busy === 'tug' ? <CircularProgress size={16} sx={{ color: colors.night }} /> : <Radio size={18} />} sx={{ mt: 1 }}>Host a tug of war</Button>
+            <Button variant="gold" size="large" fullWidth onClick={() => host('tug')} disabled={!!busy || !connected} startIcon={busy === 'tug' ? <CircularProgress size={16} sx={{ color: colors.night }} /> : <Radio size={18} />} sx={{ mt: 1 }}>Host a tug of war</Button>
           </GameCard>
         </motion.div>
       </Box>

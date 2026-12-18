@@ -6,6 +6,7 @@ export interface FloatingReaction { id: number; emoji: string; name: string; tea
 
 /** Joins a live room and keeps its state, rope ticks, private results and reactions in sync. */
 export function useLiveRoom(code: string) {
+  const connected = useLiveConnected();
   const [state, setState] = useState<LiveState | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [closed, setClosed] = useState<string | null>(null);
@@ -54,7 +55,22 @@ export function useLiveRoom(code: string) {
   const pull = useCallback((n: number) => getSocket().emit('tug:pull', { code, n }), [code]);
   const react = useCallback((emoji: string) => getSocket().emit('live:react', { code, emoji }), [code]);
 
-  return { state, error, closed, tick, result, board, secret, sabMe, reactions, act, pull, react };
+  return { connected, state, error, closed, tick, result, board, secret, sabMe, reactions, act, pull, react };
+}
+
+/** Whether the live-games server is connected. A sleeping free server takes up to a minute to wake. */
+export function useLiveConnected() {
+  const [connected, setConnected] = useState(() => getSocket().connected);
+  useEffect(() => {
+    const s = getSocket();
+    const on = () => setConnected(true);
+    const off = () => setConnected(false);
+    s.on('connect', on);
+    s.on('disconnect', off);
+    setConnected(s.connected);
+    return () => { s.off('connect', on); s.off('disconnect', off); };
+  }, []);
+  return connected;
 }
 
 /** Milliseconds until `at`, refreshed several times a second. */

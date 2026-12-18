@@ -3,7 +3,7 @@ import { getAccessToken, refreshSession } from './api';
 
 let socket: Socket | null = null;
 
-/** Live multiplayer games need a long-running server; the Netlify build switches them off (VITE_LIVE_GAMES=off). */
+/** Live multiplayer games need a long-running server (Render). Builds without one set VITE_LIVE_GAMES=off. */
 export const LIVE_GAMES_ENABLED = import.meta.env.VITE_LIVE_GAMES !== 'off';
 
 /**
@@ -13,7 +13,7 @@ export const LIVE_GAMES_ENABLED = import.meta.env.VITE_LIVE_GAMES !== 'off';
 export function getSocket(): Socket {
   if (socket) return socket;
   const options = { path: '/socket.io', transports: ['websocket', 'polling'], autoConnect: false, auth: (cb: (data: object) => void) => cb({ token: getAccessToken() }) };
-  // Hosted (e.g. Netlify): VITE_LIVE_URL points at the backend, because website proxies can't carry WebSockets.
+  // Hosted: VITE_LIVE_URL points at the live-games server on Render, because Netlify's proxy can't carry WebSockets.
   // Locally it's empty and Vite's dev proxy handles /socket.io.
   const liveUrl = import.meta.env.VITE_LIVE_URL as string | undefined;
   socket = liveUrl ? io(liveUrl.replace(/\/+$/, ''), options) : io(options);

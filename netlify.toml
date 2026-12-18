@@ -1,5 +1,5 @@
 # Loons Santa website on Netlify. The API runs on Vercel (server/vercel.json) with a Turso database.
-# Live multiplayer games need a long-running server, so they're switched off online.
+# Live multiplayer games run on a long-running server on Render (render.yaml), same database.
 
 [build]
   base = "."
@@ -8,7 +8,9 @@
 
 [build.environment]
   NODE_VERSION = "24"
-  VITE_LIVE_GAMES = "off"
+  # The Render live-games server. Check the address in the Render dashboard.
+  # To switch live games off, replace this line with VITE_LIVE_GAMES = "off".
+  VITE_LIVE_URL = "https://loons-santa-live.onrender.com"
 
 # The API: this is the Vercel project's public address.
 # Going through Netlify keeps the login cookie on the website's own address.

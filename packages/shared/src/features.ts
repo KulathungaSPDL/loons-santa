@@ -132,7 +132,22 @@ export interface RacingResult { points: number; distance: number; newBest: boole
 // ——— Leaderboard ———
 export interface LeaderboardEntry { rank: number; id: string; name: string; team: string; avatarColor: string; points: number; me: boolean }
 export interface TeamStanding { rank: number; team: string; points: number; people: number; average: number }
-export interface Leaderboard { players: LeaderboardEntry[]; me: LeaderboardEntry | null; teams: TeamStanding[] }
+/** One game's scoreboard: Santa points earned in that game. */
+export interface GameBoardEntry { rank: number; id: string; name: string; avatarColor: string; points: number; plays: number; me: boolean }
+export interface GameBoard {
+  key: string;
+  title: string;
+  emoji: string;
+  kind: 'daily' | 'arcade' | 'live';
+  /** Top players (up to 5). */
+  players: GameBoardEntry[];
+  me: GameBoardEntry | null;
+  /** How many people have earned points in this game. */
+  playerCount: number;
+  totalPoints: number;
+}
+/** players: everyone, best first. */
+export interface Leaderboard { players: LeaderboardEntry[]; me: LeaderboardEntry | null; teams: TeamStanding[]; games: GameBoard[] }
 
 // ——— Awards ———
 export const VoteSchema = z.object({ nomineeId: z.string().min(1) });
