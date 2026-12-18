@@ -8,7 +8,7 @@ import { colors, fonts } from '@/theme/tokens';
 /** Shown when live multiplayer is switched off (e.g. the Netlify-only deployment). */
 export function LiveOffline() {
   return (
-    <FeaturePage overline="Game Arcade · Live" title="Play together, live" description="Snowball Showdown, Christmas Trivia Live and Reindeer Tug of War." tint="#B93643" back={{ to: '/village/games', label: 'Arcade' }} maxWidth={760}>
+    <FeaturePage overline="Game Arcade · Live" title="Play together, live" description="Elf Kart Rally, Snowball Showdown, Christmas Trivia Live and more." tint="#B93643" back={{ to: '/village/games', label: 'Arcade' }} maxWidth={760}>
       <motion.div {...rise(0.05)}>
         <Box sx={{ ...surface, p: { xs: 3, md: 4 }, textAlign: 'center' }}>
           <Typography sx={{ fontSize: 56, lineHeight: 1 }}>🎄❄️🦌</Typography>

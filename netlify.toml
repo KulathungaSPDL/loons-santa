@@ -8,9 +8,10 @@
 
 [build.environment]
   NODE_VERSION = "24"
-  # The Render live-games server. Check the address in the Render dashboard.
-  # To switch live games off, replace this line with VITE_LIVE_GAMES = "off".
-  VITE_LIVE_URL = "https://loons-santa-live.onrender.com"
+  # Live games are off until the Render game server is set up (render.yaml).
+  # To switch them on, replace the next line with:
+  #   VITE_LIVE_URL = "https://loons-santa-live.onrender.com"
+  VITE_LIVE_GAMES = "off"
 
 # The API: this is the Vercel project's public address.
 # Going through Netlify keeps the login cookie on the website's own address.
