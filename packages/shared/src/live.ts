@@ -1,9 +1,12 @@
 /** Real-time multiplayer games (Socket.IO). Shared by the server and the client. */
 import type { SnowStats } from './snowball.js';
 import type { SabCore } from './saboteur.js';
+import type { KartResult, KartStats } from './kart.js';
 
-export type LiveGame = 'trivia' | 'tug' | 'snow' | 'quest' | 'imposter' | 'saboteur';
+export type LiveGame = 'trivia' | 'tug' | 'snow' | 'quest' | 'imposter' | 'saboteur' | 'kart';
 export type LiveMode = 'solo' | 'teams';
+
+export const LIVE_GAME_NAMES: Record<LiveGame, string> = { trivia: 'Christmas Trivia Live', tug: 'Reindeer Tug of War', snow: 'Snowball Showdown', quest: 'Aurora Vault Quest', imposter: 'Imposter Elf', saboteur: 'Workshop Saboteur', kart: 'Elf Kart Rally' };
 
 export const LIVE_TEAMS = [
   { name: 'Red Reindeers', color: '#D94557', emoji: '🦌' },
@@ -81,7 +84,22 @@ export type SnowState = Base & { game: 'snow' } & {
   | { phase: 'final'; pointsAwarded: boolean; stats: Record<string, SnowStats>; mvp: Record<number, string | null> }
 );
 
-export type LiveState = TriviaState | TugState | SnowState | QuestState | ImposterState | SabState;
+// ——— Elf Kart Rally ———
+export type KartState = Base & { game: 'kart' } & {
+  laps: number;
+  /** Small numbers used in ticks instead of long user ids. */
+  slots: Record<string, number>;
+  /** user id → the one socket (browser tab) that drives that player's kart. Other tabs just watch. */
+  drivers: Record<string, string>;
+} & (
+  | { phase: 'lobby' }
+  | { phase: 'countdown'; startsAt: number }
+  /** order: ids of drivers who have crossed the finish line, first to last. */
+  | { phase: 'racing'; startedAt: number; endsAt: number; order: string[] }
+  | { phase: 'final'; pointsAwarded: boolean; results: KartResult[]; stats: Record<string, KartStats> }
+);
+
+export type LiveState = TriviaState | TugState | SnowState | QuestState | ImposterState | SabState | KartState;
 
 export type SabState = Base & { game: 'saboteur' } & SabCore;
 

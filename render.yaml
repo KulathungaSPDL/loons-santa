@@ -1,0 +1,38 @@
+# Render Blueprint: the live multiplayer games server (Socket.IO).
+# The website stays on Netlify and the API on Vercel. This server runs the same code
+# (server/src/index.ts) so game rooms can live in one long-running process.
+# Render → New → Blueprint → pick this repo. It asks for the values marked `sync: false`.
+services:
+  - type: web
+    name: loons-santa-live
+    runtime: node
+    plan: free # sleeps after 15 idle minutes; the first player waits about a minute
+    region: singapore # pick the region closest to your players
+    branch: main
+    # DATABASE_URL here only picks the SQLite client type for prisma generate; nothing connects during the build.
+    buildCommand: npm ci --include=dev && npm run build --workspace @loons-santa/shared && cd server && DATABASE_URL=file:./prisma/dev.db npx prisma generate && npx tsc -p tsconfig.build.json
+    # No migrations here: the Vercel build applies them to Turso.
+    startCommand: npm run start --workspace server
+    healthCheckPath: /api/health
+    # Only rebuild when the server side changes.
+    buildFilter:
+      paths:
+        - server/**
+        - packages/shared/**
+        - package.json
+        - package-lock.json
+        - render.yaml
+    envVars:
+      - key: NODE_VERSION
+        value: "24"
+      - key: NODE_ENV
+        value: production
+      - key: CLIENT_ORIGIN
+        value: https://loons.netlify.app
+      # Same values as on Vercel:
+      - key: DATABASE_URL # libsql://... (Turso)
+        sync: false
+      - key: TURSO_AUTH_TOKEN
+        sync: false
+      - key: JWT_ACCESS_SECRET # must match Vercel, or players can't connect
+        sync: false

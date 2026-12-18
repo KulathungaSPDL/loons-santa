@@ -1,5 +1,5 @@
 import { Link as RouterLink } from 'react-router-dom';
-import { Box, Button, Typography } from '@mui/material';
+import { Box, Button, CircularProgress, Typography } from '@mui/material';
 import { motion } from 'framer-motion';
 import { Gamepad2 } from 'lucide-react';
 import { FeaturePage, rise, surface } from '@/components/common/FeaturePage';
@@ -20,5 +20,18 @@ export function LiveOffline() {
         </Box>
       </motion.div>
     </FeaturePage>
+  );
+}
+
+/** Shown while the live-games server starts. On a free host it sleeps when nobody is playing. */
+export function LiveWaking() {
+  return (
+    <Box role="status" sx={{ ...surface, p: { xs: 2, md: 2.5 }, mb: 3, display: 'flex', alignItems: 'center', gap: 2 }}>
+      <CircularProgress size={22} sx={{ flexShrink: 0 }} />
+      <Box>
+        <Typography sx={{ fontWeight: 700, color: colors.white }}>Waking up the game server…</Typography>
+        <Typography sx={{ fontSize: 14, color: 'rgba(245,235,214,.7)' }}>The first game of the day can take up to a minute to start. If it takes longer than two minutes, refresh the page.</Typography>
+      </Box>
+    </Box>
   );
 }

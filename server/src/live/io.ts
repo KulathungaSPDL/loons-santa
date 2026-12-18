@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { Server as HttpServer } from 'node:http';
 import { Server, type Socket } from 'socket.io';
-import { IMPOSTER_ROUNDS, LIVE_REACTIONS, QUEST_DURATIONS, SAB_DISCUSS, SAB_TASKS, SNOW_DURATIONS, type LiveGame, type LiveMode, type LiveRoomSummary } from '@loons-santa/shared';
+import { IMPOSTER_ROUNDS, KART_LAPS, LIVE_GAME_NAMES, LIVE_REACTIONS, QUEST_DURATIONS, SAB_DISCUSS, SAB_TASKS, SNOW_DURATIONS, type LiveGame, type LiveMode, type LiveRoomSummary } from '@loons-santa/shared';
 import { env } from '../config/env.js';
 import { prisma } from '../db.js';
 import { verifyAccessToken } from '../modules/auth/tokens.js';
@@ -15,9 +15,10 @@ import { SnowRoom } from './snow.js';
 import { QuestRoom } from './quest.js';
 import { ImposterRoom } from './imposter.js';
 import { SaboteurRoom } from './saboteur.js';
+import { KartRoom } from './kart.js';
 
 const rooms = new Map<string, Room>();
-const GAME_NAMES: Record<LiveGame, string> = { trivia: 'Christmas Trivia Live', tug: 'Reindeer Tug of War', snow: 'Snowball Showdown', quest: 'Aurora Vault Quest', imposter: 'Imposter Elf', saboteur: 'Workshop Saboteur' };
+const GAME_NAMES = LIVE_GAME_NAMES;
 
 function newCode() {
   const letters = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
@@ -28,7 +29,7 @@ function newCode() {
 }
 
 /** Points are written once per finished game, with idempotency keys. */
-async function award(room: TriviaRoom | TugRoom | SnowRoom | QuestRoom | ImposterRoom | SaboteurRoom) {
+async function award(room: TriviaRoom | TugRoom | SnowRoom | QuestRoom | ImposterRoom | SaboteurRoom | KartRoom) {
   if (room.awarded) return;
   room.awarded = true;
   const run = randomUUID();
@@ -90,10 +91,14 @@ export function attachRealtime(server: HttpServer) {
       return { rooms: list };
     }));
 
-    socket.on('live:create', handle((p: { game: LiveGame; mode?: LiveMode; teamCount?: number; questionCount?: number; durationSec?: number; minutes?: number; rounds?: number; imposters?: number; saboteurs?: number; discussSec?: number; tasks?: number }) => {
+    socket.on('live:create', handle((p: { game: LiveGame; mode?: LiveMode; teamCount?: number; questionCount?: number; durationSec?: number; minutes?: number; rounds?: number; imposters?: number; saboteurs?: number; discussSec?: number; tasks?: number; laps?: number }) => {
       const code = newCode();
       let room: Room;
-      if (p?.game === 'saboteur') {
+      if (p?.game === 'kart') {
+        const laps = (KART_LAPS as readonly number[]).includes(Number(p.laps)) ? Number(p.laps) : 3;
+        room = new KartRoom(io, code, user.id, laps, award);
+      }
+      else if (p?.game === 'saboteur') {
         room = new SaboteurRoom(io, code, user.id, {
           saboteurs: Number(p.saboteurs) === 2 ? 2 : 1,
           discussSec: (SAB_DISCUSS as readonly number[]).includes(Number(p.discussSec)) ? Number(p.discussSec) : 45,
@@ -142,7 +147,7 @@ export function attachRealtime(server: HttpServer) {
     socket.on('live:removeBots', handle((p: { code: string }) => { const r = roomOf(p?.code); hostOnly(r); r.removeBots(); r.broadcast(); }));
     socket.on('live:shuffle', handle((p: { code: string }) => { const r = roomOf(p?.code); hostOnly(r); r.shuffle(); r.broadcast(); }));
     socket.on('live:start', handle((p: { code: string }) => { const r = roomOf(p?.code); hostOnly(r); r.start(); }));
-    socket.on('live:skip', handle((p: { code: string }) => { const r = roomOf(p?.code); hostOnly(r); (r as TriviaRoom | TugRoom | SnowRoom | QuestRoom | ImposterRoom | SaboteurRoom).skip(); }));
+    socket.on('live:skip', handle((p: { code: string }) => { const r = roomOf(p?.code); hostOnly(r); (r as TriviaRoom | TugRoom | SnowRoom | QuestRoom | ImposterRoom | SaboteurRoom | KartRoom).skip(); }));
     socket.on('live:again', handle((p: { code: string }) => { const r = roomOf(p?.code); hostOnly(r); r.reset(); }));
     socket.on('live:end', handle((p: { code: string }) => {
       const r = roomOf(p?.code);
@@ -225,6 +230,16 @@ export function attachRealtime(server: HttpServer) {
     socket.on('snow:throw', (p: { code: string; x: number; z: number }) => {
       const r = rooms.get(String(p?.code ?? ''));
       if (r instanceof SnowRoom) r.throwBall(user.id, Number(p.x), Number(p.z));
+    });
+
+    // ——— Elf Kart Rally ———
+    socket.on('kart:move', (p: { code: string; x: number; z: number; a: number }) => {
+      const r = rooms.get(String(p?.code ?? ''));
+      if (r instanceof KartRoom) r.move(user.id, socket.id, Number(p.x), Number(p.z), Number(p.a));
+    });
+    socket.on('kart:hit', (p: { code: string }) => {
+      const r = rooms.get(String(p?.code ?? ''));
+      if (r instanceof KartRoom) r.hit(user.id, socket.id);
     });
 
     socket.on('live:react', (p: { code: string; emoji: string }) => {

@@ -5,4 +5,5 @@ export * from './features.js';
 export * from './live.js';
 export * from './snowball.js';
 export * from './saboteur.js';
+export * from './kart.js';
 export * from './awards.js';

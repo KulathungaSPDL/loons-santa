@@ -3,8 +3,8 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Box, Button, CircularProgress, Dialog, Skeleton, Typography } from '@mui/material';
 import { motion } from 'framer-motion';
 import {
-  Bug, Check, Code, Flame, GitMerge, GitPullRequest, GraduationCap, Handshake, Palette, Rocket, ServerCog, ShieldCheck,
-  Sparkles, Star, Trophy, type LucideIcon,
+  Bug, Check, Clock, Code, Flame, GitPullRequest, GraduationCap, Handshake, Palette, PartyPopper, Rocket, ServerCog, ShieldCheck,
+  Sparkles, Star, Trophy, Vote, type LucideIcon,
 } from 'lucide-react';
 import { AWARD_TRACKS, awardTrackOf, type AwardCategoryView, type AwardsState, type AwardTrack, type PersonSummary } from '@loons-santa/shared';
 import { FeaturePage, rise, surface } from '@/components/common/FeaturePage';
@@ -20,9 +20,7 @@ const ICONS: Record<string, LucideIcon> = {
   'server-cog': ServerCog, palette: Palette, 'graduation-cap': GraduationCap, star: Star, handshake: Handshake, sparkles: Sparkles,
 };
 
-// Editor-ish syntax colours for the code touches.
-const SYN = { keyword: '#C792EA', string: '#C3E88D', comment: 'rgba(200,210,235,.45)', prop: '#82AAFF', punct: 'rgba(230,235,250,.75)', ok: '#5FC48A', warn: '#E8B85F' };
-const mono = { fontFamily: fonts.mono, fontVariantLigatures: 'contextual' } as const;
+const GREEN = '#5FC48A';
 
 export default function AwardsPage() {
   const queryClient = useQueryClient();
@@ -40,7 +38,7 @@ export default function AwardsPage() {
       const title = voting!.title;
       setVoting(null);
       queryClient.invalidateQueries({ queryKey: ['awards'] });
-      celebrate(first ? 5 : 0, first ? `Vote merged: ${title}` : `Vote updated: ${title}`);
+      celebrate(first ? 5 : 0, first ? `Vote cast: ${title}` : `Vote updated: ${title}`);
     },
     onError: showError,
   });
@@ -56,11 +54,11 @@ export default function AwardsPage() {
       tint="#5FB6D9"
       maxWidth={1240}
     >
-      {/* Terminal + ballot pipeline */}
+      {/* My ballot + progress per award group */}
       <motion.div {...rise(0.05)}>
-        <Box sx={{ display: 'grid', gridTemplateColumns: { xs: 'minmax(0,1fr)', lg: 'minmax(0,1.15fr) minmax(0,1fr)' }, gap: 2.5, mb: 5 }}>
-          <Terminal state={data} name={me?.name.split(' ')[0] ?? 'you'} />
-          <Pipeline state={data} />
+        <Box sx={{ display: 'grid', gridTemplateColumns: { xs: 'minmax(0,1fr)', lg: 'minmax(0,1.1fr) minmax(0,1fr)' }, gap: 2.5, mb: 5 }}>
+          <Ballot state={data} name={me?.name.split(' ')[0] ?? 'there'} />
+          <TrackProgress state={data} />
         </Box>
       </motion.div>
 
@@ -69,7 +67,7 @@ export default function AwardsPage() {
           <Box sx={{ ...surface, p: { xs: 2, md: 2.5 }, mb: 4, display: 'flex', alignItems: 'center', gap: 2, borderColor: 'rgba(232,184,95,.55)', background: 'linear-gradient(120deg, rgba(232,184,95,.16), rgba(16,27,53,.8))' }}>
             <Trophy color={colors.gold} />
             <Box>
-              <Typography sx={{ ...mono, fontSize: 12, color: SYN.ok }}>v2026.12.24 · release notes</Typography>
+              <Typography sx={{ fontFamily: fonts.ui, fontSize: 11.5, letterSpacing: '.18em', color: colors.gold }}>CHRISTMAS EVE · WINNERS ANNOUNCED</Typography>
               <Typography sx={{ fontFamily: fonts.ui, fontWeight: 700 }}>The winners are in! Congratulations to every nominee. 🎄</Typography>
             </Box>
           </Box>
@@ -82,9 +80,9 @@ export default function AwardsPage() {
         <Box key={track.id} component="section" aria-labelledby={`track-${track.id}`} sx={{ mb: 5 }}>
           <motion.div {...rise(0.1 + ti * 0.05)}>
             <Box sx={{ display: 'flex', alignItems: 'baseline', flexWrap: 'wrap', gap: 1.5, mb: 2 }}>
-              <Typography sx={{ ...mono, fontSize: 13, color: SYN.comment }}>{`// 0${ti + 1}`}</Typography>
+              <Box sx={{ width: 30, height: 30, borderRadius: '10px', display: 'grid', placeItems: 'center', alignSelf: 'center', fontFamily: fonts.ui, fontWeight: 800, fontSize: 14, color: '#0A1124', background: track.color }}>{ti + 1}</Box>
               <Typography id={`track-${track.id}`} component="h2" sx={{ fontFamily: fonts.display, fontWeight: 700, fontSize: { xs: 28, md: 34 }, color: colors.white, lineHeight: 1 }}>
-                <Box component="span" sx={{ color: track.color }}>{track.title}</Box> track
+                <Box component="span" sx={{ color: track.color }}>{track.title}</Box> awards
               </Typography>
               <Typography sx={{ fontSize: 14, color: 'rgba(245,235,214,.6)' }}>{track.tagline}</Typography>
               <Box sx={{ flex: 1, minWidth: 40, height: '1px', alignSelf: 'center', background: `linear-gradient(90deg, ${track.color}66, transparent)` }} />
@@ -105,187 +103,164 @@ export default function AwardsPage() {
   );
 }
 
-// ——— Terminal ———
+// ——— My ballot ———
 
-function Terminal({ state, name }: { state?: AwardsState; name: string }) {
+function Ballot({ state, name }: { state?: AwardsState; name: string }) {
   const total = state?.categories.length ?? 0;
   const voted = state?.categories.filter((c) => c.myVote).length ?? 0;
-  const handle = name.toLowerCase().replace(/[^a-z0-9]/g, '') || 'you';
-  const lines: { text: React.ReactNode; delay: number }[] = [
-    { text: <><Box component="span" sx={{ color: SYN.ok }}>~/loonslab</Box> <Box component="span" sx={{ color: SYN.punct }}>$</Box> loons awards status <Box component="span" sx={{ color: SYN.prop }}>--year</Box> <Box component="span" sx={{ color: SYN.string }}>2026</Box></>, delay: 0.2 },
-    { text: <><Box component="span" sx={{ color: SYN.ok }}>✔</Box> {total} awards across 4 tracks: <Box component="span" sx={{ color: SYN.prop }}>code · ship · craft · culture</Box></>, delay: 0.55 },
-    { text: <><Box component="span" sx={{ color: voted === total && total ? SYN.ok : SYN.warn }}>{voted === total && total ? '✔' : '●'}</Box> ballot: <Box component="span" sx={{ color: SYN.string }}>{voted}/{total}</Box> votes committed by <Box component="span" sx={{ color: SYN.keyword }}>@{handle}</Box></>, delay: 0.85 },
-    { text: state ? (state.revealed ? <><Box component="span" sx={{ color: SYN.ok }}>★</Box> voting closed: winners released below</> : <Closing at={state.revealAt} />) : 'loading…', delay: 1.15 },
-    { text: <><Box component="span" sx={{ color: SYN.comment }}># +5 Santa points for every award you vote in</Box></>, delay: 1.45 },
-  ];
+  const done = total > 0 && voted === total;
   return (
-    <Box sx={{ borderRadius: '18px', overflow: 'hidden', border: '1px solid rgba(130,170,255,.18)', background: 'linear-gradient(180deg, #0A1124, #070C1A)', boxShadow: '0 30px 60px -30px rgba(0,0,0,.9), inset 0 1px 0 rgba(255,255,255,.04)' }}>
-      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, px: 2, height: 40, borderBottom: '1px solid rgba(255,255,255,.06)', background: 'rgba(255,255,255,.03)' }}>
-        {['#FF5F57', '#FEBC2E', '#28C840'].map((c) => <Box key={c} sx={{ width: 12, height: 12, borderRadius: '50%', background: c }} />)}
-        <Typography sx={{ ...mono, ml: 1.5, fontSize: 12.5, color: 'rgba(220,228,250,.55)' }}>awards-2026 — zsh</Typography>
-      </Box>
-      <Box sx={{ p: { xs: 2, md: 2.75 }, display: 'grid', gap: 0.9 }} role="status" aria-live="polite">
-        {lines.map((l, i) => (
-          <motion.div key={i} initial={{ opacity: 0, x: -8 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: l.delay, duration: 0.35 }}>
-            <Typography sx={{ ...mono, fontSize: { xs: 12.5, md: 14 }, color: 'rgba(230,235,250,.92)', whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>{l.text}</Typography>
-          </motion.div>
-        ))}
-        <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 1.75 }}>
-          <Typography sx={{ ...mono, fontSize: { xs: 12.5, md: 14 }, color: SYN.ok }}>
-            ~/loonslab <Box component="span" sx={{ color: SYN.punct }}>$</Box>{' '}
-            <Box component="span" className="ls-cursor" sx={{ display: 'inline-block', width: '0.6em', height: '1.1em', verticalAlign: 'text-bottom', background: SYN.ok, animation: 'lsBlink 1.1s steps(1) infinite', '@keyframes lsBlink': { '50%': { opacity: 0 } } }} />
+    <Box sx={{ ...surface, p: { xs: 2.25, md: 3 }, display: 'flex', flexDirection: 'column', gap: 2, background: 'linear-gradient(135deg, rgba(95,182,217,.16), rgba(23,35,62,.75) 55%)' }} role="status" aria-live="polite">
+      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
+        <Box sx={{ width: 48, height: 48, borderRadius: '14px', display: 'grid', placeItems: 'center', background: done ? GREEN : 'rgba(216,174,97,.18)', border: `1px solid ${done ? GREEN : 'rgba(216,174,97,.4)'}` }}>
+          {done ? <PartyPopper size={24} color="#0B1A10" /> : <Vote size={24} color={colors.goldSoft} />}
+        </Box>
+        <Box>
+          <Typography sx={{ fontFamily: fonts.display, fontWeight: 700, fontSize: { xs: 22, md: 26 }, color: colors.white, lineHeight: 1.15 }}>
+            {done ? `All done, ${name}! 🎉` : `Hi ${name}, your ballot`}
           </Typography>
-        </motion.div>
+          <Typography sx={{ fontSize: 13.5, color: 'rgba(245,235,214,.7)' }}>
+            {done ? 'You’ve voted in every award. You can still change a vote until voting closes.' : `You’ve voted in ${voted} of ${total} awards. Every vote earns you 5 Santa points.`}
+          </Typography>
+        </Box>
       </Box>
+      <Box>
+        <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 0.75 }}>
+          <Typography sx={{ fontFamily: fonts.ui, fontWeight: 700, fontSize: 13, color: colors.snow }}>{voted} / {total} votes</Typography>
+          <Typography sx={{ fontFamily: fonts.ui, fontWeight: 700, fontSize: 13, color: colors.goldSoft }}>+{voted * 5} pts earned</Typography>
+        </Box>
+        <Box sx={{ height: 10, borderRadius: 99, background: 'rgba(245,235,214,.08)', overflow: 'hidden' }}>
+          <motion.div initial={{ width: 0 }} animate={{ width: `${total ? (voted / total) * 100 : 0}%` }} transition={{ duration: 0.9, ease: [0.22, 1, 0.36, 1] }} style={{ height: '100%', borderRadius: 99, background: done ? GREEN : `linear-gradient(90deg, #B88E44, ${colors.goldSoft})` }} />
+        </Box>
+      </Box>
+      {state && (state.revealed
+        ? <Typography sx={{ display: 'flex', alignItems: 'center', gap: 1, fontWeight: 600, color: colors.goldSoft }}><Trophy size={18} /> Voting has closed. The winners are below!</Typography>
+        : <Closing at={state.revealAt} />)}
     </Box>
   );
 }
 
 function Closing({ at }: { at: string }) {
   const { days, hours, minutes } = useCountdown(new Date(at));
-  const pad = (n: number) => String(n).padStart(2, '0');
-  return <><Box component="span" sx={{ color: SYN.warn }}>●</Box> voting closes in <Box component="span" sx={{ color: SYN.string }}>{days}d {pad(hours)}h {pad(minutes)}m</Box> <Box component="span" sx={{ color: SYN.comment }}>(Dec 24, 12:00)</Box></>;
-}
-
-// ——— Ballot pipeline (each track is a CI stage, each award a job) ———
-
-function Pipeline({ state }: { state?: AwardsState }) {
-  const stages = AWARD_TRACKS.map((t) => {
-    const jobs = (state?.categories ?? []).filter((c) => awardTrackOf(c.slug).id === t.id);
-    const done = jobs.filter((c) => c.myVote).length;
-    return { t, jobs, done, status: !jobs.length ? 'idle' : done === jobs.length ? 'passed' : done ? 'running' : 'pending' } as const;
-  });
-  const passed = stages.filter((s) => s.status === 'passed').length;
   return (
-    <Box sx={{ ...surface, p: { xs: 2, md: 2.75 }, display: 'flex', flexDirection: 'column' }}>
-      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-        <GitMerge size={18} color={SYN.prop} />
-        <Typography sx={{ ...mono, fontSize: 13, color: 'rgba(230,235,250,.85)' }}>ballot pipeline</Typography>
-        <Box sx={{ ml: 'auto', ...mono, fontSize: 12, px: 1, py: 0.25, borderRadius: '6px', color: passed === 4 ? '#0B1A10' : SYN.warn, background: passed === 4 ? SYN.ok : 'rgba(232,184,95,.12)', border: `1px solid ${passed === 4 ? SYN.ok : 'rgba(232,184,95,.35)'}` }}>
-          {passed === 4 ? 'all checks passed' : `${passed}/4 stages`}
+    <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.25, flexWrap: 'wrap' }}>
+      <Clock size={17} color="rgba(245,235,214,.7)" />
+      <Typography sx={{ fontSize: 13.5, color: 'rgba(245,235,214,.75)' }}>Voting closes in</Typography>
+      {[[days, 'days'], [hours, 'hrs'], [minutes, 'min']].map(([n, l]) => (
+        <Box key={l as string} sx={{ px: 1.1, py: 0.35, borderRadius: '10px', background: 'rgba(6,12,30,.55)', border: '1px solid rgba(245,235,214,.12)', textAlign: 'center' }}>
+          <Typography component="span" sx={{ fontFamily: fonts.ui, fontWeight: 800, fontSize: 15, color: colors.white, fontVariantNumeric: 'tabular-nums' }}>{String(n).padStart(2, '0')}</Typography>
+          <Typography component="span" sx={{ ml: 0.5, fontSize: 11, color: 'rgba(245,235,214,.55)' }}>{l}</Typography>
         </Box>
-      </Box>
-      <Box sx={{ mt: 2.5, flex: 1, display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0,1fr))', position: 'relative' }}>
-        {/* connector */}
-        <Box aria-hidden sx={{ position: 'absolute', left: '12.5%', right: '12.5%', top: 17, height: 2, background: 'rgba(255,255,255,.08)' }} />
-        {[0, 1, 2].map((i) => stages[i].status === 'passed' && stages[i + 1].status === 'passed' && (
-          <Box key={i} aria-hidden sx={{ position: 'absolute', left: `${12.5 + i * 25}%`, width: '25%', top: 17, height: 2, background: SYN.ok }} />
-        ))}
-        {stages.map(({ t, jobs, done, status }) => (
-          <Box key={t.id} sx={{ position: 'relative', display: 'flex', flexDirection: 'column', alignItems: 'center', textAlign: 'center', px: 0.5 }}>
-            <Box sx={{
-              width: 36, height: 36, borderRadius: '50%', display: 'grid', placeItems: 'center', zIndex: 1,
-              background: status === 'passed' ? SYN.ok : '#0B142B',
-              border: `2px solid ${status === 'passed' ? SYN.ok : status === 'running' ? SYN.warn : 'rgba(255,255,255,.15)'}`,
-              boxShadow: status === 'passed' ? `0 0 18px ${SYN.ok}66` : 'none',
-            }}>
-              {status === 'passed' ? <Check size={18} color="#0B1A10" strokeWidth={3} /> : <Box sx={{ width: 10, height: 10, borderRadius: '50%', background: status === 'running' ? SYN.warn : 'rgba(255,255,255,.2)', animation: status === 'running' ? 'lsPulse 1.4s ease-in-out infinite' : 'none', '@keyframes lsPulse': { '50%': { opacity: 0.35 } } }} />}
-            </Box>
-            <Typography sx={{ mt: 1, fontFamily: fonts.ui, fontWeight: 700, fontSize: 13.5, color: t.color }}>{t.title}</Typography>
-            <Typography sx={{ ...mono, fontSize: 11.5, color: 'rgba(230,235,250,.55)' }}>{done}/{jobs.length || 3}</Typography>
-            <Box sx={{ mt: 1, display: 'grid', gap: 0.5, width: '100%', maxWidth: 120 }}>
-              {(jobs.length ? jobs : [null, null, null]).map((c, i) => (
-                <Box key={c?.id ?? i} title={c ? `${c.title}: ${c.myVote ? `voted ${c.myVote.name}` : 'not voted yet'}` : ''} sx={{
-                  height: 8, borderRadius: '4px',
-                  background: c?.myVote ? t.color : 'rgba(255,255,255,.07)',
-                  boxShadow: c?.myVote ? `0 0 8px ${t.color}88` : 'none', transition: 'background .4s',
-                }} />
-              ))}
-            </Box>
-          </Box>
-        ))}
-      </Box>
-      <Typography sx={{ mt: 2.5, fontSize: 13, color: 'rgba(245,235,214,.6)' }}>Every award you vote in turns a job green. Complete all four stages to ship your ballot.</Typography>
+      ))}
+      <Typography sx={{ fontSize: 12, color: 'rgba(245,235,214,.5)' }}>(Christmas Eve, 12:00)</Typography>
     </Box>
   );
 }
 
-// ——— Award card (styled like an editor file) ———
+// ——— Progress per award group ———
+
+function TrackProgress({ state }: { state?: AwardsState }) {
+  const groups = AWARD_TRACKS.map((t) => {
+    const items = (state?.categories ?? []).filter((c) => awardTrackOf(c.slug).id === t.id);
+    return { t, items, done: items.filter((c) => c.myVote).length };
+  });
+  return (
+    <Box sx={{ ...surface, p: { xs: 2.25, md: 3 } }}>
+      <Typography sx={{ fontFamily: fonts.ui, fontWeight: 700, fontSize: 15, color: colors.white }}>Your progress</Typography>
+      <Typography sx={{ fontSize: 12.5, color: 'rgba(245,235,214,.55)', mb: 2 }}>Four groups of awards. Fill them all up!</Typography>
+      <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0,1fr))', gap: 1.5 }}>
+        {groups.map(({ t, items, done }) => {
+          const full = items.length > 0 && done === items.length;
+          return (
+            <Box key={t.id} sx={{ p: 1.5, borderRadius: '14px', background: full ? `${t.color}1F` : 'rgba(6,12,30,.4)', border: `1px solid ${full ? `${t.color}88` : 'rgba(245,235,214,.08)'}`, transition: 'all .3s' }}>
+              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                <Box sx={{ width: 10, height: 10, borderRadius: '50%', background: t.color }} />
+                <Typography sx={{ flex: 1, fontFamily: fonts.ui, fontWeight: 700, fontSize: 14, color: colors.white }}>{t.title}</Typography>
+                {full ? <Check size={16} color={GREEN} strokeWidth={3} /> : <Typography sx={{ fontSize: 12.5, color: 'rgba(245,235,214,.6)' }}>{done}/{items.length || 3}</Typography>}
+              </Box>
+              <Box sx={{ mt: 1.1, display: 'flex', gap: 0.5 }}>
+                {(items.length ? items : [null, null, null]).map((c, i) => (
+                  <Box key={c?.id ?? i} title={c ? `${c.title}: ${c.myVote ? `you voted for ${c.myVote.name}` : 'not voted yet'}` : ''}
+                    sx={{ flex: 1, height: 7, borderRadius: 99, background: c?.myVote ? t.color : 'rgba(255,255,255,.08)', transition: 'background .4s' }} />
+                ))}
+              </Box>
+            </Box>
+          );
+        })}
+      </Box>
+    </Box>
+  );
+}
+
+// ——— Award card ———
 
 function AwardCard({ c, track, revealed, onVote }: { c: AwardCategoryView; track: AwardTrack; revealed: boolean; onVote: () => void }) {
   const Icon = ICONS[c.icon] ?? Trophy;
   const voted = !!c.myVote;
   return (
     <Box sx={{
-      height: '100%', display: 'flex', flexDirection: 'column', borderRadius: '18px', overflow: 'hidden',
-      background: 'linear-gradient(180deg, rgba(20,31,60,.92), rgba(12,20,42,.92))',
+      height: '100%', display: 'flex', flexDirection: 'column', p: 2.25, borderRadius: '20px', position: 'relative', overflow: 'hidden',
+      background: `radial-gradient(120% 80% at 100% 0%, ${track.color}22, transparent 55%), linear-gradient(180deg, rgba(23,35,62,.85), rgba(14,23,46,.9))`,
       border: `1px solid ${voted ? `${track.color}88` : 'rgba(255,255,255,.08)'}`,
       boxShadow: voted ? `0 20px 40px -24px ${track.color}` : '0 20px 40px -28px rgba(0,0,0,.9)',
       transition: 'transform .3s cubic-bezier(.22,1,.36,1), border-color .3s', '&:hover': { transform: 'translateY(-4px)', borderColor: `${track.color}AA` },
     }}>
-      {/* file tab */}
-      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, px: 1.75, height: 38, background: 'rgba(0,0,0,.22)', borderBottom: '1px solid rgba(255,255,255,.05)' }}>
-        <Box sx={{ width: 8, height: 8, borderRadius: '2px', background: track.color }} />
-        <Typography noWrap sx={{ ...mono, fontSize: 12, color: 'rgba(230,235,250,.75)' }}>{c.slug}.award</Typography>
-        <Box sx={{ ml: 'auto', ...mono, fontSize: 11, px: 0.9, py: 0.15, borderRadius: '5px', color: voted ? SYN.ok : 'rgba(230,235,250,.5)', border: `1px solid ${voted ? `${SYN.ok}66` : 'rgba(255,255,255,.12)'}` }}>
-          {voted ? '✔ voted' : 'open'}
+      <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 1.5 }}>
+        <Box sx={{ width: 54, height: 54, flexShrink: 0, borderRadius: '16px', display: 'grid', placeItems: 'center', background: `linear-gradient(145deg, ${track.color}, ${track.color}66)`, boxShadow: `0 10px 24px -10px ${track.color}, inset 0 1px 0 rgba(255,255,255,.35)` }}>
+          <Icon size={26} color="#0A1124" strokeWidth={2.2} />
+        </Box>
+        <Box sx={{ flex: 1, minWidth: 0 }}>
+          <Typography component="h3" sx={{ fontFamily: fonts.display, fontWeight: 700, fontSize: 21, lineHeight: 1.15, color: colors.white }}>{c.title}</Typography>
+          <Typography sx={{ mt: 0.25, fontSize: 12, color: 'rgba(245,235,214,.55)' }}>🗳️ {c.totalVotes} {c.totalVotes === 1 ? 'vote' : 'votes'} so far</Typography>
+        </Box>
+        <Box sx={{ flexShrink: 0, display: 'flex', alignItems: 'center', gap: 0.5, px: 1, py: 0.3, borderRadius: 999, fontFamily: fonts.ui, fontWeight: 700, fontSize: 11.5, color: voted ? '#0B1A10' : 'rgba(245,235,214,.7)', background: voted ? GREEN : 'rgba(245,235,214,.08)' }}>
+          {voted ? <><Check size={12} strokeWidth={3} /> Voted</> : 'Open'}
         </Box>
       </Box>
+      <Typography sx={{ mt: 1.5, fontSize: 14, lineHeight: 1.55, color: 'rgba(245,235,214,.75)', flex: 1 }}>{c.description}</Typography>
 
-      <Box sx={{ p: 2.25, flex: 1, display: 'flex', flexDirection: 'column' }}>
-        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
-          <Box sx={{ width: 52, height: 52, flexShrink: 0, borderRadius: '14px', display: 'grid', placeItems: 'center', background: `linear-gradient(145deg, ${track.color}, ${track.color}55)`, boxShadow: `0 10px 24px -10px ${track.color}, inset 0 1px 0 rgba(255,255,255,.35)` }}>
-            <Icon size={25} color="#0A1124" strokeWidth={2.2} />
-          </Box>
-          <Typography component="h3" sx={{ fontFamily: fonts.display, fontWeight: 700, fontSize: 22, lineHeight: 1.12, color: colors.white }}>{c.title}</Typography>
-        </Box>
-        <Typography sx={{ mt: 1.5, fontSize: 14, color: 'rgba(245,235,214,.72)', flex: 1 }}>{c.description}</Typography>
-
-        {/* the "code" */}
-        <Box sx={{ mt: 2, px: 1.5, py: 1, borderRadius: '10px', background: 'rgba(3,7,18,.55)', border: '1px solid rgba(255,255,255,.05)' }}>
-          <Typography noWrap sx={{ ...mono, fontSize: 12.5 }}>
-            <Box component="span" sx={{ color: SYN.keyword }}>const</Box>{' '}
-            <Box component="span" sx={{ color: SYN.prop }}>myVote</Box>
-            <Box component="span" sx={{ color: SYN.punct }}> = </Box>
-            {c.myVote ? <Box component="span" sx={{ color: SYN.string }}>"{c.myVote.name}"</Box> : <Box component="span" sx={{ color: SYN.keyword }}>null</Box>}
-            <Box component="span" sx={{ color: SYN.punct }}>;</Box>
-          </Typography>
-          <Typography sx={{ ...mono, fontSize: 11.5, color: SYN.comment }}>{`// ${c.totalVotes} ${c.totalVotes === 1 ? 'vote' : 'votes'} cast so far`}</Typography>
-        </Box>
-
-        {c.results && (
-          <Box sx={{ mt: 1.5, p: 1.5, borderRadius: '12px', background: 'rgba(6,12,30,.45)', border: `1px solid ${revealed ? 'rgba(232,184,95,.35)' : 'rgba(255,255,255,.06)'}` }}>
-            <Typography sx={{ ...mono, fontSize: 10.5, letterSpacing: '.08em', color: revealed ? colors.gold : SYN.prop, mb: 0.75 }}>{revealed ? '★ WINNERS' : 'LIVE TALLY · ADMIN ONLY'}</Typography>
-            {c.results.length === 0 && <Typography sx={{ fontSize: 12.5, color: 'text.secondary' }}>No votes yet</Typography>}
-            {c.results.map((r, j) => {
-              const max = c.results![0].votes || 1;
-              return (
-                <Box key={r.nominee.id} sx={{ py: 0.4 }}>
-                  <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                    <Typography sx={{ width: 16, fontSize: 13 }}>{['🥇', '🥈', '🥉'][j]}</Typography>
-                    <PersonAvatar person={r.nominee} size={20} />
-                    <Typography noWrap sx={{ flex: 1, fontSize: 13 }}>{r.nominee.name}</Typography>
-                    <Typography sx={{ ...mono, fontSize: 12, fontWeight: 700 }}>{r.votes}</Typography>
-                  </Box>
-                  <Box sx={{ ml: '44px', mt: 0.4, height: 4, borderRadius: 2, background: 'rgba(255,255,255,.06)', overflow: 'hidden' }}>
-                    <Box sx={{ height: '100%', width: `${(r.votes / max) * 100}%`, background: j === 0 ? colors.gold : track.color }} />
-                  </Box>
+      {c.results && (
+        <Box sx={{ mt: 1.75, p: 1.5, borderRadius: '14px', background: 'rgba(6,12,30,.45)', border: `1px solid ${revealed ? 'rgba(232,184,95,.35)' : 'rgba(255,255,255,.06)'}` }}>
+          <Typography sx={{ fontFamily: fonts.ui, fontWeight: 700, fontSize: 11, letterSpacing: '.12em', color: revealed ? colors.gold : 'rgba(245,235,214,.55)', mb: 0.75 }}>{revealed ? '🏆 WINNERS' : 'LIVE COUNT · ONLY ADMINS SEE THIS'}</Typography>
+          {c.results.length === 0 && <Typography sx={{ fontSize: 12.5, color: 'text.secondary' }}>No votes yet</Typography>}
+          {c.results.map((r, j) => {
+            const max = c.results![0].votes || 1;
+            return (
+              <Box key={r.nominee.id} sx={{ py: 0.4 }}>
+                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                  <Typography sx={{ width: 16, fontSize: 13 }}>{['🥇', '🥈', '🥉'][j]}</Typography>
+                  <PersonAvatar person={r.nominee} size={20} />
+                  <Typography noWrap sx={{ flex: 1, fontSize: 13 }}>{r.nominee.name}</Typography>
+                  <Typography sx={{ fontFamily: fonts.ui, fontSize: 12.5, fontWeight: 800 }}>{r.votes}</Typography>
                 </Box>
-              );
-            })}
-          </Box>
-        )}
-
-        {!revealed && (
-          voted ? (
-            <Box sx={{ mt: 2, display: 'flex', alignItems: 'center', gap: 1.25, p: 1, pl: 1.25, borderRadius: '12px', background: `${track.color}14`, border: `1px solid ${track.color}40` }}>
-              <PersonAvatar person={c.myVote!} size={30} />
-              <Box sx={{ flex: 1, minWidth: 0 }}>
-                <Typography sx={{ ...mono, fontSize: 10.5, color: track.color }}>your vote</Typography>
-                <Typography noWrap sx={{ fontSize: 13.5, fontWeight: 600 }}>{c.myVote!.name}</Typography>
+                <Box sx={{ ml: '44px', mt: 0.4, height: 4, borderRadius: 2, background: 'rgba(255,255,255,.06)', overflow: 'hidden' }}>
+                  <Box sx={{ height: '100%', width: `${(r.votes / max) * 100}%`, background: j === 0 ? colors.gold : track.color }} />
+                </Box>
               </Box>
-              <Button size="small" onClick={onVote} sx={{ minHeight: 32, color: colors.goldSoft }}>Change</Button>
+            );
+          })}
+        </Box>
+      )}
+
+      {!revealed && (
+        voted ? (
+          <Box sx={{ mt: 2, display: 'flex', alignItems: 'center', gap: 1.25, p: 1, pl: 1.25, borderRadius: '14px', background: `${track.color}14`, border: `1px solid ${track.color}40` }}>
+            <PersonAvatar person={c.myVote!} size={32} />
+            <Box sx={{ flex: 1, minWidth: 0 }}>
+              <Typography sx={{ fontSize: 11.5, fontWeight: 600, color: track.color }}>Your vote</Typography>
+              <Typography noWrap sx={{ fontSize: 14, fontWeight: 700 }}>{c.myVote!.name}</Typography>
             </Box>
-          ) : (
-            <Button variant="gold" startIcon={<GitPullRequest size={16} />} onClick={onVote} sx={{ mt: 2 }}>Nominate someone</Button>
-          )
-        )}
-      </Box>
+            <Button size="small" onClick={onVote} sx={{ minHeight: 32, color: colors.goldSoft }}>Change</Button>
+          </Box>
+        ) : (
+          <Button variant="gold" startIcon={<Vote size={17} />} onClick={onVote} sx={{ mt: 2 }}>Vote for someone</Button>
+        )
+      )}
     </Box>
   );
 }
 
-// ——— Vote dialog (a pull request) ———
+// ——— Vote dialog ———
 
 function VoteDialog({ voting, nominee, setNominee, onClose, onSubmit, pending }: {
   voting: AwardCategoryView | null; nominee: PersonSummary | null; setNominee: (p: PersonSummary | null) => void; onClose: () => void; onSubmit: () => void; pending: boolean;
@@ -296,35 +271,27 @@ function VoteDialog({ voting, nominee, setNominee, onClose, onSubmit, pending }:
   return (
     <Dialog open={!!voting} onClose={onClose} maxWidth="sm" fullWidth slotProps={{ paper: { sx: { ...surface, background: '#0B142B', p: 0, overflow: 'hidden' } } }}>
       {voting && (
-        <>
-          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, px: 2.5, py: 1.5, borderBottom: '1px solid rgba(255,255,255,.07)', background: 'rgba(0,0,0,.25)' }}>
-            <GitPullRequest size={16} color={SYN.ok} />
-            <Typography noWrap sx={{ ...mono, fontSize: 12.5, color: 'rgba(230,235,250,.8)' }}>
-              <Box component="span" sx={{ color: SYN.keyword }}>vote</Box>({track.id}): {voting.myVote ? 'update' : 'nominate'} for {voting.slug}
-            </Typography>
-          </Box>
-          <Box sx={{ p: { xs: 2.5, md: 3 } }}>
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
-              <Box sx={{ width: 46, height: 46, borderRadius: '13px', display: 'grid', placeItems: 'center', background: `linear-gradient(145deg, ${track.color}, ${track.color}55)` }}>
-                <Icon size={22} color="#0A1124" />
-              </Box>
-              <Box>
-                <Typography sx={{ ...mono, fontSize: 11, color: track.color }}>{track.title} track</Typography>
-                <Typography sx={{ fontFamily: fonts.display, fontWeight: 700, fontSize: 28, color: colors.white, lineHeight: 1.1 }}>{voting.title}</Typography>
-              </Box>
+        <Box sx={{ p: { xs: 2.5, md: 3 }, background: `radial-gradient(90% 60% at 100% 0%, ${track.color}22, transparent 60%)` }}>
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
+            <Box sx={{ width: 50, height: 50, borderRadius: '14px', display: 'grid', placeItems: 'center', background: `linear-gradient(145deg, ${track.color}, ${track.color}66)` }}>
+              <Icon size={24} color="#0A1124" />
             </Box>
-            <Typography sx={{ mt: 1.25, mb: 2.5, fontSize: 14, color: 'text.secondary' }}>{voting.description}</Typography>
-            <PersonPicker value={nominee} onChange={setNominee} label="Who deserves it?" />
-            <Typography sx={{ ...mono, mt: 1.5, fontSize: 11.5, color: SYN.comment }}>{'// who you voted for stays private; winners are announced on Christmas Eve'}</Typography>
-            <Box sx={{ display: 'flex', gap: 1, justifyContent: 'flex-end', mt: 3 }}>
-              <Button variant="ghost" onClick={onClose}>Cancel</Button>
-              <Button variant="gold" disabled={!nominee || pending || unchanged} onClick={onSubmit}
-                startIcon={pending ? <CircularProgress size={14} sx={{ color: colors.night }} /> : <GitMerge size={16} />}>
-                {voting.myVote ? 'Update vote' : 'Merge vote'}
-              </Button>
+            <Box>
+              <Typography sx={{ fontFamily: fonts.ui, fontWeight: 700, fontSize: 11.5, letterSpacing: '.12em', color: track.color }}>{track.title.toUpperCase()} AWARDS</Typography>
+              <Typography sx={{ fontFamily: fonts.display, fontWeight: 700, fontSize: 28, color: colors.white, lineHeight: 1.1 }}>{voting.title}</Typography>
             </Box>
           </Box>
-        </>
+          <Typography sx={{ mt: 1.25, mb: 2.5, fontSize: 14, color: 'text.secondary' }}>{voting.description}</Typography>
+          <PersonPicker value={nominee} onChange={setNominee} label="Who deserves it?" />
+          <Typography sx={{ mt: 1.5, fontSize: 12.5, color: 'rgba(245,235,214,.55)' }}>🔒 Your vote is private. Winners are announced on Christmas Eve.</Typography>
+          <Box sx={{ display: 'flex', gap: 1, justifyContent: 'flex-end', mt: 3 }}>
+            <Button variant="ghost" onClick={onClose}>Cancel</Button>
+            <Button variant="gold" disabled={!nominee || pending || unchanged} onClick={onSubmit}
+              startIcon={pending ? <CircularProgress size={14} sx={{ color: colors.night }} /> : <Check size={16} />}>
+              {voting.myVote ? 'Update vote' : 'Cast my vote'}
+            </Button>
+          </Box>
+        </Box>
       )}
     </Dialog>
   );
